@@ -484,7 +484,15 @@ export function ActionMenu({ actions, label = t('Actions'), icon = 'more', align
   if (!visible.length) return null;
   return (
     <>
-      <button ref={btn} className={buttonClass} onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))} aria-label={label} title={label}>
+      <button
+        ref={btn}
+        className={buttonClass}
+        onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
         <Icon name={icon} size={18} />
       </button>
       {open && (
@@ -498,6 +506,9 @@ export function ActionMenu({ actions, label = t('Actions'), icon = 'more', align
                 onClick={(e) => {
                   e.stopPropagation();
                   setOpen(false);
+                  // The item is about to unmount: hand focus back to the button first, so a confirmation
+                  // the action opens returns focus there instead of to the top of the page.
+                  btn.current?.focus({ preventScroll: true });
                   a.onClick();
                 }}
               >

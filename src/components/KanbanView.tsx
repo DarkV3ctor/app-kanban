@@ -11,7 +11,7 @@ import { useBoard } from './board-context';
 import { FilterBar } from './FilterBar';
 import { IssueCard } from './IssueCard';
 import { Icon, PriorityIcon, TypeIcon } from './Icons';
-import { Avatar, Select, memberOf } from './ui';
+import { ActionMenu, Avatar, Select, memberOf } from './ui';
 
 type GroupBy = 'none' | 'assignee' | 'epic' | 'priority';
 
@@ -268,16 +268,12 @@ export const KanbanView = memo(function KanbanView() {
                                         }}
                                       >
                                         <IssueCard board={board} issue={i} epic={epicOf(board, byId, i)} onOpen={openIssue} dragging={ds.isDragging} />
-                                        {!ds.isDragging && canDelete(i) && (
-                                          <button
-                                            type="button"
-                                            className="card-delete"
-                                            onClick={() => deleteIssue(i)}
-                                            aria-label={t('Delete {key}', { key: `${board.key}-${i.number}` })}
-                                            title={t('Delete (or press Delete on a card)')}
-                                          >
-                                            <Icon name="trash" size={14} />
-                                          </button>
+                                        {!ds.isDragging && (
+                                          <ActionMenu
+                                            buttonClass="card-menu"
+                                            label={t('Actions for {key}', { key: `${board.key}-${i.number}` })}
+                                            actions={[{ label: t('Delete'), icon: 'trash', onClick: () => deleteIssue(i), danger: true, hidden: !canDelete(i) }]}
+                                          />
                                         )}
                                       </div>
                                     )}

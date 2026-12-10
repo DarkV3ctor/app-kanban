@@ -1009,14 +1009,13 @@
   }
 }
 
-/* --- Quick delete on cards: a Fluent secondary button (accessible stroke, shadow8) ------------ */
-[data-design='fluent'] .card-delete {
+/* --- Card menu (⋯): a Fluent secondary button (accessible stroke, shadow8) ------------------- */
+[data-design='fluent'] .card-menu {
   --cd-bg: var(--surface);
   --cd-fg: var(--text);
   --cd-line: var(--border-strong);
   --cd-radius: 4px;
   --cd-shadow: var(--shadow8);
-  --cd-hover-bg: var(--danger-bg);
-  --cd-hover-fg: var(--danger-text);
-  --cd-hover-line: var(--danger-text);
+  --cd-hover-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
+  top: 14px;
 }

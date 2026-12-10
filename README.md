@@ -12,7 +12,7 @@ A static web app for GitHub Pages: Kanban boards with Jira-like issues, GitHub s
 - **Issue links:** blocks / is blocked by / relates to / duplicates.
 - **Covers and release dates** (movies, series & games boards): upload a picture, paste or drop one (also straight from another web page), or link to one. Uploads are shrunk in the browser to a small WebP and kept in the issue itself, so no file storage is needed. Cards show the cover, the release year (or the date, highlighted, while it is still ahead) and the rating with a star; the issue list has a sortable release date column.
 - **Comments** (Markdown, edit, delete) and a **change history** of every field.
-- **Board:** drag & drop (mouse, touch, keyboard), WIP limits, quick create inside a column, quick delete (the trash button in a card's corner, or `Delete` on a focused card; it asks first), swimlanes by assignee, epic or priority.
+- **Board:** drag & drop (mouse, touch, keyboard), WIP limits, quick create inside a column, quick delete (the card's `⋯` menu → Delete, or `Delete` on a focused card; it asks first), swimlanes by assignee, epic or priority.
 - **Filters:** text search, assignees, type, priority, labels, components, version, epic, "My issues", "Updated this week".
 - **Issue list** with sorting and CSV export (opens in Excel).
 - **Calendar:** a month grid (or a list of the month's days, the default on phones) of what comes out on which day: release dates on movies, series & games boards, due dates on other boards. The board's filters apply; "+" on a day creates an issue for that date.

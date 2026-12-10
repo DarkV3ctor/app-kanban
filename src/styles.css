@@ -1611,29 +1611,30 @@ textarea.input {
   padding: 2px 0;
 }
 /*
- * Quick delete: a button in the card's corner, shown on hover or focus (always on touch screens).
- * Every design styles it its own way through the --cd-* variables (see styles-<design>.css); these
- * are Classic's: a neutral Atlassian-style square that turns into a danger button when pointed at.
- * The colours are mixed from opaque tokens, so the button never lets the card show through.
+ * Card menu (⋯, with Delete): in the card's top-right corner, the same size as the assignee's avatar
+ * and lined up with it (the card's 12px side padding); shown on hover, on focus and while open
+ * (always on touch screens). Every design styles it its own way through the --cd-* variables (see
+ * styles-<design>.css); these are Classic's: a neutral Atlassian-style square. The colours are mixed
+ * from opaque tokens, so the button never lets the card or its cover show through.
  */
-.card-delete {
+.card-menu {
   --cd-bg: color-mix(in srgb, var(--text) 13%, var(--surface-raised));
   --cd-fg: var(--text);
   --cd-line: color-mix(in srgb, var(--text) 30%, var(--surface-raised));
   --cd-line-width: 1px;
   --cd-radius: 3px;
   --cd-shadow: var(--shadow-raised);
-  --cd-hover-bg: var(--danger-bg);
-  --cd-hover-fg: var(--danger-text);
-  --cd-hover-line: var(--danger-text);
+  --cd-hover-bg: color-mix(in srgb, var(--text) 24%, var(--surface-raised));
+  --cd-hover-fg: var(--cd-fg);
+  --cd-hover-line: var(--cd-line);
   position: absolute;
-  top: 7px;
-  right: 5px;
+  top: 10px;
+  right: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: var(--cd-line-width) solid var(--cd-line);
   border-radius: var(--cd-radius);
@@ -1641,24 +1642,27 @@ textarea.input {
   color: var(--cd-fg);
   box-shadow: var(--cd-shadow);
   cursor: pointer;
-  visibility: hidden;
+  /* Not visibility: a hidden button could not take focus back when a confirmation closes. */
+  opacity: 0;
 }
-.card-wrap:hover .card-delete,
-.card-wrap:focus-within .card-delete {
-  visibility: visible;
+.card-wrap:hover .card-menu,
+.card-wrap:focus-within .card-menu,
+.card-menu[aria-expanded='true'] {
+  opacity: 1;
 }
-.card-delete:hover {
+.card-menu:hover,
+.card-menu[aria-expanded='true'] {
   background: var(--cd-hover-bg);
   color: var(--cd-hover-fg);
   border-color: var(--cd-hover-line);
 }
-.card-delete:focus-visible {
+.card-menu:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 @media (hover: none) {
-  .card-delete {
-    visibility: visible;
+  .card-menu {
+    opacity: 1;
   }
 }
 .card {

@@ -641,17 +641,18 @@
   color: var(--text-subtlest);
 }
 
-/* --- Quick delete on cards: a terminal key; it glows in the danger colour when pointed at ----- */
-[data-design='linux'] .card-delete {
+/* --- Card menu (⋯): a terminal key that glows when pointed at -------------------------------- */
+[data-design='linux'] .card-menu {
   --cd-bg: var(--bg-sunken);
   --cd-fg: var(--link);
   --cd-line: var(--border-strong);
   --cd-radius: 2px;
   --cd-shadow: none;
   --cd-hover-bg: var(--bg-sunken);
-  --cd-hover-fg: var(--danger);
-  --cd-hover-line: var(--danger);
+  --cd-hover-line: var(--link);
+  top: 11px;
+  right: 13px;
 }
-[data-design='linux'] .card-delete:hover {
-  box-shadow: 0 0 10px color-mix(in srgb, var(--danger) 55%, transparent);
+[data-design='linux'] .card-menu:hover {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--link) 55%, transparent);
 }

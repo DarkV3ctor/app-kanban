@@ -179,8 +179,7 @@ export const UK: Record<string, string> = {
   'Nothing is due this month.': 'Цього місяця немає термінів.',
 
   // --- Quick delete on the board -------------------------------------------
-  'Delete {key}': 'Видалити {key}',
-  'Delete (or press Delete on a card)': 'Видалити (або натисніть Delete на картці)',
+  'Actions for {key}': 'Дії з {key}',
 
   // --- Filters ------------------------------------------------------------
   'Search issues': 'Пошук задач',
