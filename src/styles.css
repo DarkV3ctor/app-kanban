@@ -1611,7 +1611,7 @@ textarea.input {
   padding: 2px 0;
 }
 /*
- * Card menu (⋯, with Delete): in the card's top-right corner, the same size as the assignee's avatar
+ * Card menu (⋯, with Delete): near the card's top-right corner, the same size as the assignee's avatar
  * and lined up with it (the card's 12px side padding); shown on hover, on focus and while open
  * (always on touch screens). Every design styles it its own way through the --cd-* variables (see
  * styles-<design>.css); these are Classic's: a neutral Atlassian-style square. The colours are mixed
@@ -1628,7 +1628,7 @@ textarea.input {
   --cd-hover-fg: var(--cd-fg);
   --cd-hover-line: var(--cd-line);
   position: absolute;
-  top: 10px;
+  top: 6px;
   right: 12px;
   display: inline-flex;
   align-items: center;

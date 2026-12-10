@@ -778,7 +778,7 @@
   --cd-radius: 50%;
   --cd-shadow: 0 4px 14px rgba(99, 102, 241, 0.45);
   --cd-hover-bg: var(--accent-grad);
-  top: 15px;
+  top: 11px;
   right: 15px;
 }
 [data-design='translucent'] .card-menu:hover {

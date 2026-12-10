@@ -621,5 +621,5 @@
   --cd-radius: 50%;
   --cd-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
   --cd-hover-bg: color-mix(in srgb, var(--text) 20%, var(--surface-raised));
-  top: 13px;
+  top: 9px;
 }

@@ -734,7 +734,7 @@
   --cd-radius: 8px;
   --cd-shadow: 2px 2px 0 var(--ink);
   --cd-hover-bg: var(--yellow);
-  top: 14px;
+  top: 10px;
   right: 14px;
   transition:
     transform 0.08s,

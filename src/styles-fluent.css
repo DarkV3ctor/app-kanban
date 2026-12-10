@@ -1017,5 +1017,5 @@
   --cd-radius: 4px;
   --cd-shadow: var(--shadow8);
   --cd-hover-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
-  top: 14px;
+  top: 10px;
 }

@@ -650,7 +650,7 @@
   --cd-shadow: none;
   --cd-hover-bg: var(--bg-sunken);
   --cd-hover-line: var(--link);
-  top: 11px;
+  top: 7px;
   right: 13px;
 }
 [data-design='linux'] .card-menu:hover {
