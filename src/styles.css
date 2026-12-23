@@ -1390,6 +1390,11 @@ textarea.input {
   flex-wrap: wrap;
   margin-bottom: 16px;
 }
+.filter-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .filter-search {
   display: flex;
   align-items: center;

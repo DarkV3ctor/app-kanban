@@ -8,7 +8,7 @@ import { TEMPLATES } from '../templates';
 import { buildSampleIssues, prepareImport } from '../lib/issues';
 import { permsFor, rankBetween, readPref, roleName, sanitizeKey, suggestKey, cls, writePref } from '../lib/utils';
 import { ProjectSelect } from './ProjectSelect';
-import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, Spinner } from './ui';
+import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, SearchBox, Spinner } from './ui';
 import { Icon } from './Icons';
 
 export function BoardsPage() {
@@ -58,7 +58,11 @@ export function BoardsPage() {
   const [filter, setFilter] = useState<string>(() => readPref('kb-boards-label', 'all'));
   const filters = [{ id: 'all', name: t('All boards') }, ...labels.map((l) => ({ id: 'label:' + l, name: l || t('No label') }))];
   const active = filters.some((f) => f.id === filter) ? filter : 'all';
-  const shown = sorted.filter((b) => active === 'all' || active === 'label:' + b.project);
+  const [query, setQuery] = useState('');
+  const text = query.trim().toLowerCase();
+  const shown = sorted.filter(
+    (b) => (active === 'all' || active === 'label:' + b.project) && [b.name, b.key, b.description, b.project].some((s) => s.toLowerCase().includes(text)),
+  );
 
   // The board being dragged and the one under it, whose place it takes when dropped.
   const [drag, setDrag] = useState<{ id: string; over: string } | null>(null);
@@ -110,21 +114,26 @@ export function BoardsPage() {
         </div>
       )}
 
-      {labels.length > 1 && (
-        <div className="filter-bar" role="group" aria-label={t('Filter by label')}>
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              className={cls('filter-btn', active === f.id && 'is-active')}
-              aria-pressed={active === f.id}
-              onClick={() => {
-                setFilter(f.id);
-                writePref('kb-boards-label', f.id);
-              }}
-            >
-              {f.name}
-            </button>
-          ))}
+      {sorted.length > 0 && (
+        <div className="filter-bar">
+          <SearchBox value={query} onChange={setQuery} label={t('Search boards')} />
+          {labels.length > 1 && (
+            <div className="filter-labels" role="group" aria-label={t('Filter by label')}>
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  className={cls('filter-btn', active === f.id && 'is-active')}
+                  aria-pressed={active === f.id}
+                  onClick={() => {
+                    setFilter(f.id);
+                    writePref('kb-boards-label', f.id);
+                  }}
+                >
+                  {f.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -143,6 +152,8 @@ export function BoardsPage() {
             <p className="muted">{t('Ask a board owner to add you by your GitHub username @{login}.', { login: user.login })}</p>
           )}
         </EmptyState>
+      ) : shown.length === 0 ? (
+        <EmptyState icon="search" title={t('No boards found')} />
       ) : (
         <div
           className="board-grid"

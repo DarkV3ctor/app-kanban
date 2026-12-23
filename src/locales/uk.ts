@@ -124,6 +124,8 @@ export const UK: Record<string, string> = {
   'Shown on the board list: Home, Work or your own': 'Видно у списку дошок: «Дім», «Робота» або ваша власна',
   Home: 'Дім',
   Work: 'Робота',
+  'Search boards': 'Пошук дошок',
+  'No boards found': 'Дошок не знайдено',
   'Filter by label': 'Фільтр за міткою',
   'All boards': 'Усі дошки',
   'No label': 'Без мітки',

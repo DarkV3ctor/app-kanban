@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import type { Priority } from '../types';
 import { useBoard } from './board-context';
 import { Icon, PriorityIcon, TypeIcon } from './Icons';
-import { Avatar, Select, memberOf } from './ui';
+import { Avatar, SearchBox, Select, memberOf } from './ui';
 
 function FilterSelect({ label, value, options, onChange }: { label: string; value: string[]; options: { value: string; label: string; icon?: ReactNode }[]; onChange: (v: string[]) => void }) {
   return (
@@ -46,15 +46,7 @@ export function FilterBar({ extra, showHideDone }: { extra?: ReactNode; showHide
 
   return (
     <div className="filter-bar">
-      <label className="filter-search">
-        <Icon name="search" size={16} />
-        <input value={filters.text} onChange={(e) => set('text', e.target.value)} placeholder={t('Search issues')} aria-label={t('Search issues')} />
-        {filters.text && (
-          <button className="icon-btn" onClick={() => set('text', '')} aria-label={t('Clear search')}>
-            <Icon name="close" size={12} />
-          </button>
-        )}
-      </label>
+      <SearchBox value={filters.text} onChange={(v) => set('text', v)} label={t('Search issues')} />
       <div className="filter-avatars">
         {assigneeIds.slice(0, 8).map((id) => (
           <button key={id} className={cls('filter-avatar', filters.assignees.includes(id) && 'is-active')} onClick={() => toggleAssignee(id)} title={memberOf(board, id)!.name}>

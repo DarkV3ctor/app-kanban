@@ -633,6 +633,20 @@ export function EmptyState({ icon = 'board', title, children }: { icon?: string;
   );
 }
 
+export function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <label className="filter-search">
+      <Icon name="search" size={16} />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} />
+      {value && (
+        <button className="icon-btn" onClick={() => onChange('')} aria-label={t('Clear search')}>
+          <Icon name="close" size={12} />
+        </button>
+      )}
+    </label>
+  );
+}
+
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <label className="field">
