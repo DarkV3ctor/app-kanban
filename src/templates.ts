@@ -29,6 +29,7 @@ export interface SampleIssue {
   storyPoints?: number;
   estimate?: string;
   dueInDays?: number;
+  myDay?: boolean; // in today's "My Day"
   checklist?: [string, boolean][];
   assignToMe?: boolean;
 }
@@ -72,6 +73,7 @@ export interface TemplateTexts {
   gamedev: TemplateContent<'backlog' | 'todo' | 'progress' | 'review' | 'qa' | 'done', 'epic' | 'feature' | 'bug' | 'task' | 'art' | 'audio' | 'level' | 'design' | 'techdebt', 'proto' | 'slice' | 'alpha' | 'beta' | 'release'>;
   home: TemplateContent<'ideas' | 'planned' | 'week' | 'doing' | 'waiting' | 'done', 'goal' | 'chore' | 'shopping' | 'repair' | 'finance' | 'health' | 'event' | 'learn'> & { monthDescription: string };
   software: TemplateContent<'todo' | 'progress' | 'review' | 'done', 'epic' | 'story' | 'task' | 'bug', 'v1' | 'v1_1'>;
+  todo: TemplateContent<'todo' | 'done', 'task', 'groceries' | 'house' | 'project'>;
   blank: TemplateContent<'todo' | 'progress' | 'done', 'epic' | 'task' | 'bug'>;
   media: TemplateContent<'soon' | 'wishlist' | 'next' | 'progress' | 'done' | 'dropped', 'franchise' | 'movie' | 'series' | 'game'> & { monthDescription: string };
 }
@@ -87,6 +89,8 @@ export interface BoardTemplate {
   fields: FieldNames;
   /** Fields that only boards of this kind have (see OPTIONAL_FIELDS in lib/fields.ts). */
   extraFields?: FieldKey[];
+  /** Fields that boards of this kind do without (see hasField()). */
+  hiddenFields?: FieldKey[];
   /** Examples for empty fields (see fieldHint()). */
   hints?: Partial<Record<FieldKey, string>>;
   /** Names of field values (see priorityLabel(), nobodyLabel(), assignToMeLabel()). */
@@ -112,8 +116,8 @@ function type(text: TypeText, id: string, icon: string, color: string, isEpic = 
   return it;
 }
 
-function version(id: string, text: { name: string; description: string }, status: Version['status'], startDate: string | null, releaseDate: string | null): Version {
-  return { id, name: text.name, description: text.description, status, startDate, releaseDate };
+function version(id: string, text: { name: string; description: string }, status: Version['status'], startDate: string | null, releaseDate: string | null, folder = ''): Version {
+  return { id, name: text.name, description: text.description, status, startDate, releaseDate, folder };
 }
 
 // ---------------------------------------------------------------------------
@@ -194,6 +198,7 @@ function monthVersions(description: string): Version[] {
       status: 'unreleased',
       startDate: toISODate(start),
       releaseDate: toISODate(end),
+      folder: '',
     });
   }
   return res;
@@ -345,6 +350,46 @@ const media: BoardTemplate = {
 };
 
 // ---------------------------------------------------------------------------
+// To-do list (see lib/todo.ts)
+// ---------------------------------------------------------------------------
+
+const todo: BoardTemplate = {
+  id: 'todo',
+  name: TEXT.todo.name,
+  description: TEXT.todo.description,
+  fields: TEXT.todo.fields ?? {},
+  hiddenFields: ['reporterId', 'priority', 'type', 'components', 'epicId', 'storyPoints', 'estimate'],
+  views: ['board', 'calendar', 'members', 'settings'],
+  viewNames: TEXT.todo.viewNames,
+  icon: '✅',
+  color: '#1D9AAA',
+  defaultKey: 'TODO',
+  build: () => {
+    const x = TEXT.todo;
+    const [home, work] = x.components;
+    return {
+      draft: {
+        template: 'todo',
+        icon: '✅',
+        color: '#1D9AAA',
+        columns: [col('todo', x.columns.todo, 'todo'), col('done', x.columns.done, 'done')],
+        issueTypes: [type(x.types.task, 'task', 'task', '#1D7AFC')],
+        labels: x.labels,
+        components: x.components,
+        versions: [
+          version('l-groceries', x.versions.groceries, 'unreleased', null, null, home),
+          version('l-house', x.versions.house, 'unreleased', null, null, home),
+          version('l-project', x.versions.project, 'unreleased', null, null, work),
+        ],
+        fieldNames: {},
+        project: '',
+      },
+      samples: x.samples,
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
 // Blank
 // ---------------------------------------------------------------------------
 
@@ -376,7 +421,7 @@ const blank: BoardTemplate = {
   },
 };
 
-export const TEMPLATES: BoardTemplate[] = [gameDev, home, software, media, blank];
+export const TEMPLATES: BoardTemplate[] = [gameDev, home, todo, software, media, blank];
 
 /** The views in the menu of a board made from this template (all of them for unknown templates). */
 export function boardViews(template: string): readonly ViewId[] {

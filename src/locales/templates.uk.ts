@@ -408,6 +408,31 @@ export const UK_TEMPLATES: TemplateTexts = {
     ],
   },
 
+  todo: {
+    name: 'Список справ',
+    description: 'Простий список замість колонок: «Мій день», важливі й заплановані справи, власні списки в папках, кроки та терміни.',
+    columns: { todo: 'До виконання', done: 'Виконано' },
+    types: { task: { name: 'Завдання' } },
+    labels: ['швидко', 'чекаю'],
+    components: ['Дім', 'Робота'],
+    versions: {
+      groceries: { name: 'Покупки', description: '' },
+      house: { name: 'Хатні справи', description: '' },
+      project: { name: 'Поточний проєкт', description: '' },
+    },
+    fields: { details: 'Про завдання', assigneeId: 'Хто робить', labels: 'Категорії', fixVersionId: 'Список' },
+    viewNames: { board: 'Завдання' },
+    samples: [
+      { title: 'Натисніть на кружечок, щоб виконати завдання', type: 'task', status: 'todo', myDay: true },
+      { title: 'Натисніть на завдання, щоб додати кроки, термін і нотатки', type: 'task', status: 'todo', myDay: true, checklist: [['Відкрити завдання', true], ['Додати крок', false]] },
+      { title: 'Молоко, хліб, фрукти', type: 'task', status: 'todo', version: 'l-groceries' },
+      { title: 'Подарунок на день народження', type: 'task', status: 'todo', version: 'l-groceries', dueInDays: 6 },
+      { title: 'Оплатити електроенергію', type: 'task', status: 'todo', version: 'l-house', priority: 'high', dueInDays: 2, labels: ['швидко'] },
+      { title: 'Полити квіти', type: 'task', status: 'done', version: 'l-house' },
+      { title: 'Підготувати презентацію', type: 'task', status: 'todo', version: 'l-project', dueInDays: 5, checklist: [['План', true], ['Слайди', false], ['Репетиція', false]] },
+    ],
+  },
+
   blank: {
     name: 'Порожня дошка',
     description: 'Три колонки та базові типи задач — налаштуйте все під себе.',

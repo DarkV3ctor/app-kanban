@@ -407,6 +407,31 @@ export const EN_TEMPLATES: TemplateTexts = {
     ],
   },
 
+  todo: {
+    name: 'To-do list',
+    description: 'A simple list instead of columns: My Day, important and planned tasks, your own lists in folders, steps and due dates.',
+    columns: { todo: 'To do', done: 'Completed' },
+    types: { task: { name: 'Task' } },
+    labels: ['quick', 'waiting'],
+    components: ['Home', 'Work'],
+    versions: {
+      groceries: { name: 'Groceries', description: '' },
+      house: { name: 'Around the house', description: '' },
+      project: { name: 'Current project', description: '' },
+    },
+    fields: { details: 'About the task', assigneeId: 'Who does it', labels: 'Categories', fixVersionId: 'List' },
+    viewNames: { board: 'Tasks' },
+    samples: [
+      { title: 'Click the circle to complete a task', type: 'task', status: 'todo', myDay: true },
+      { title: 'Click a task to add steps, a due date and notes', type: 'task', status: 'todo', myDay: true, checklist: [['Open the task', true], ['Add a step', false]] },
+      { title: 'Milk, bread, fruit', type: 'task', status: 'todo', version: 'l-groceries' },
+      { title: 'Birthday present', type: 'task', status: 'todo', version: 'l-groceries', dueInDays: 6 },
+      { title: 'Pay the electricity bill', type: 'task', status: 'todo', version: 'l-house', priority: 'high', dueInDays: 2, labels: ['quick'] },
+      { title: 'Water the plants', type: 'task', status: 'done', version: 'l-house' },
+      { title: 'Prepare the presentation', type: 'task', status: 'todo', version: 'l-project', dueInDays: 5, checklist: [['Outline', true], ['Slides', false], ['Rehearse', false]] },
+    ],
+  },
+
   blank: {
     name: 'Blank board',
     description: 'Three columns and basic issue types — customize everything to fit.',

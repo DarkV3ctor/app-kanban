@@ -67,7 +67,7 @@ export function ReleasesView() {
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> {t('Show archived')}
           </label>
           {perms.admin && (
-            <button className="btn btn-primary" onClick={() => setEditing({ id: 'v-' + uid(6), name: '', description: '', status: 'unreleased', startDate: null, releaseDate: null })}>
+            <button className="btn btn-primary" onClick={() => setEditing({ id: 'v-' + uid(6), name: '', description: '', status: 'unreleased', startDate: null, releaseDate: null, folder: '' })}>
               <Icon name="plus" size={16} /> {t('Version')}
             </button>
           )}

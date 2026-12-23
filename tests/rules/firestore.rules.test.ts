@@ -370,6 +370,14 @@ describe('issues', () => {
     await assertFails(updateDoc(doc(db, 'boards/b1/issues/i1'), { releaseDate: 20261201 }));
   });
 
+  test('My Day of a to-do task: none or YYYY-MM-DD', async () => {
+    const db = as(EDITOR);
+    await assertSucceeds(updateDoc(doc(db, 'boards/b1/issues/i1'), { myDay: '2026-12-23', updatedAt: 2 }));
+    await assertSucceeds(updateDoc(doc(db, 'boards/b1/issues/i1'), { myDay: null, updatedAt: 3 }));
+    await assertFails(updateDoc(doc(db, 'boards/b1/issues/i1'), { myDay: 'today' }));
+    await assertFails(updateDoc(doc(db, 'boards/b1/issues/i1'), { myDay: 20261223 }));
+  });
+
   test('editors update issues, but not the number, creator or creation time', async () => {
     const db = as(EDITOR);
     await assertSucceeds(updateDoc(doc(db, 'boards/b1/issues/i1'), { title: 'Renamed', labels: ['a'], storyPoints: 2.5, updatedAt: 3 }));

@@ -33,11 +33,14 @@ A static web app for GitHub Pages: Kanban boards with Jira-like issues, GitHub s
 |---|---|---|
 | 🎮 **Game development** | Backlog → To do → In progress → Review → QA / Playtest → Done | Epic, Feature, Bug, Task, Art, Audio, Level design, Game design, Tech debt |
 | 🏠 **Home & life** | Ideas → Planned → This week → In progress → Waiting → Done | Goal, Chore, Shopping, Repair, Finance, Health, Event, Learning / hobby |
+| ✅ **To-do list** | To do → Completed (a list, not columns) | Task |
 | 💻 **Software development** | To do → In progress → In review → Done | Epic, Story, Task, Bug |
 | 🍿 **Movies, series & games** | Wishlist → Coming soon → Up next → Watching / playing → Finished → Dropped | Franchise, Movie, Series, Game |
 | 📋 **Blank board** | To do → In progress → Done | Epic, Task, Bug |
 
 The game dev template comes with components (Gameplay, Graphics, Audio, UI/UX, AI, Networking…), milestones (Prototype → Vertical Slice → Alpha → Beta → Release 1.0) and description templates: steps to reproduce and environment for bugs, a definition of done for features, asset requirements for art and audio. The home template has rooms and areas of life, monthly versions and templates for repairs, payments, doctor visits and events. The movies, series & games template adds covers and release dates to its issues, uses genres as labels and platforms (cinema, streaming, PC, consoles) as components, plans by month, groups a franchise as an epic and keeps a 1–10 rating in the story points (which are then not added up). Its values have their own names too: the interest goes from "Can't wait" to "Someday" instead of Highest…Lowest, and nobody being assigned reads "Nobody yet" ("For me" instead of "Assign to me"). Everything can be changed in the board settings.
+
+A to-do list board looks different: a list of tasks instead of columns, and in the board menu My Day (empties itself every day), Important, Planned, Assigned to me (on shared boards), Tasks and your own lists, which can be put into folders. A task has steps, a due date, categories, notes and comments; the calendar shows the due dates. Lists and folders are managed by the board's admins, tasks by its editors; My Day is shared by the members of the board.
 
 A board's template text (column names, types, sample issues) is created in the interface language that is active when you create the board. Field names are not stored: each viewer sees the template's field names in their own language, until an admin renames a field (custom names are shown as typed).
 
@@ -190,7 +193,7 @@ public/config.js              runtime settings (Firebase, app admins, App Check)
 firestore.rules               server-side access rules and data validation
 src/i18n.ts                   translation helpers and language switch
 src/locales/                  Ukrainian UI strings and template text (EN / UK)
-src/templates.ts              board templates (game dev, home, software, movies & games, blank)
+src/templates.ts              board templates (game dev, home, to-do list, software, movies & games, blank)
 src/store/                    storage: firebaseStore (cloud) and localStore (demo)
 src/lib/normalize.ts          coerces data read from the database into valid shapes
 src/lib/markdown.ts           safe Markdown rendering

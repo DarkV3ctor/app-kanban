@@ -1222,6 +1222,8 @@ textarea.input {
   background: var(--bg);
   display: flex;
   flex-direction: column;
+  /* A long menu (the lists of a to-do board) scrolls on its own, not with the page. */
+  overflow: hidden auto;
   padding: 16px 8px;
   gap: 8px;
   /* Shown at once (so it can take focus), hidden only once it has slid away. */
@@ -1336,6 +1338,221 @@ textarea.input {
   width: 3px;
   border-radius: 0 2px 2px 0;
   background: var(--primary);
+}
+/* To-do boards: the lists and folders in the board menu (TodoNav). */
+.todo-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.todo-nav hr {
+  width: 100%;
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.todo-nav-item {
+  position: relative;
+}
+.todo-nav-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo-count {
+  font-size: 12px;
+  color: var(--text-subtlest);
+}
+button.todo-folder {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+button.todo-folder:hover {
+  background: var(--bg-hover);
+}
+.todo-folder-lists {
+  padding-left: 16px;
+}
+/* The ⋯ of a list or folder takes the place of its count or arrow. */
+.todo-nav-menu {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+.todo-nav-item:hover .todo-nav-menu,
+.todo-nav-item:focus-within .todo-nav-menu,
+.todo-nav-menu[aria-expanded='true'] {
+  opacity: 1;
+}
+.todo-nav-item:has(.todo-nav-menu):is(:hover, :focus-within) .sidebar-link {
+  padding-right: 36px;
+}
+.todo-nav-item:has(.todo-nav-menu):is(:hover, :focus-within) .todo-count {
+  display: none;
+}
+@media (hover: none) {
+  .todo-nav-menu {
+    opacity: 1;
+  }
+  .todo-nav-item:has(.todo-nav-menu) .sidebar-link {
+    padding-right: 36px;
+  }
+}
+.todo-nav-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+/* The tasks of a list (TodoView). */
+.todo-view {
+  width: 100%;
+  max-width: 860px;
+  padding-bottom: 24px;
+}
+.todo-view .view-head p {
+  margin: 2px 0 0;
+}
+.todo-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--link);
+}
+.todo-add:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.todo-add input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.todo-item {
+  padding: 2px 0;
+}
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+}
+.todo-row:hover {
+  background: color-mix(in srgb, var(--text) 5%, var(--surface-raised));
+}
+.todo-row:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.todo-item.is-dragging .todo-row {
+  box-shadow: var(--shadow-drag);
+}
+.todo-check {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.todo-check:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.todo-check::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid var(--text-subtlest);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  opacity: 0;
+}
+.todo-check:hover:enabled::after {
+  opacity: 1;
+}
+.todo-check:checked::after {
+  border-color: var(--text-inverse);
+  opacity: 1;
+}
+.todo-check:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.todo-text {
+  flex: 1;
+  min-width: 0;
+}
+.todo-title {
+  overflow-wrap: anywhere;
+}
+.todo-row.is-done .todo-title {
+  text-decoration: line-through;
+  color: var(--text-subtlest);
+}
+.todo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: -4px;
+}
+.icon-btn.todo-star.is-on {
+  color: var(--link);
+}
+.todo-star.is-on svg {
+  fill: currentColor;
+}
+.todo-empty {
+  padding: 24px 12px;
+  text-align: center;
+}
+.todo-done {
+  margin-top: 16px;
+}
+.todo-done summary {
+  width: fit-content;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  font-weight: 600;
+  cursor: pointer;
+}
+.todo-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 .sidebar-foot {
   margin-top: auto;

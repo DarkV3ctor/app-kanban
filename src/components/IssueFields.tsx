@@ -4,6 +4,7 @@ import { PRIORITIES, roleRank } from '../lib/utils';
 import { assignToMeLabel, nobodyLabel, priorityLabel } from '../lib/fields';
 import { t } from '../i18n';
 import { isEpic } from '../lib/issues';
+import { isTodo } from '../lib/todo';
 import { Icon, PriorityIcon, TypeIcon } from './Icons';
 import { Avatar, LabelChip, Select, StatusLozenge, memberOf } from './ui';
 
@@ -102,8 +103,10 @@ export function StatusBadge({ board, status }: { board: Board; status: string })
 export function VersionPicker({ board, value, onChange, disabled }: Common & { value: string | null; onChange: (v: string | null) => void }) {
   const opts = board.versions
     .filter((v) => v.status !== 'archived' || v.id === value)
-    .map((v) => ({ value: v.id, label: v.name, hint: v.status === 'released' ? t('released') : v.status === 'archived' ? t('archived') : undefined, icon: <Icon name="release" size={14} /> }));
-  return <Select options={opts} value={value} onChange={(v) => onChange((v as string) ?? null)} clearable clearLabel={t('None')} placeholder={t('None')} disabled={disabled} />;
+    .map((v) => ({ value: v.id, label: v.name, hint: v.status === 'released' ? t('released') : v.status === 'archived' ? t('archived') : undefined, icon: <Icon name={isTodo(board) ? 'list' : 'release'} size={14} /> }));
+  // To-do boards: a task without a list of its own is in Tasks.
+  const none = isTodo(board) ? t('Tasks') : t('None');
+  return <Select options={opts} value={value} onChange={(v) => onChange((v as string) ?? null)} clearable clearLabel={none} placeholder={none} disabled={disabled} />;
 }
 
 export function EpicPicker({ board, issues, value, onChange, disabled, selfId }: Common & { issues: Issue[]; value: string | null; onChange: (v: string | null) => void; selfId?: string }) {

@@ -49,6 +49,8 @@ export interface Version {
   status: VersionStatus;
   startDate: string | null;
   releaseDate: string | null;
+  /** To-do boards: the folder of the list (one of board.components), or ''. See lib/todo.ts. */
+  folder: string;
 }
 
 /**
@@ -139,6 +141,8 @@ export interface Issue {
   storyPoints: number | null;
   estimate: string;
   dueDate: string | null;
+  /** To-do boards: the day the task was put into "My Day" (it is there on that day only), YYYY-MM-DD. */
+  myDay: string | null;
   checklist: ChecklistItem[];
   links: IssueLink[];
   rank: number;

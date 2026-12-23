@@ -5,6 +5,7 @@ import { navigate } from '../router';
 import { count, t } from '../i18n';
 import { categorySideEffects, exportBoard, statusSideEffects } from '../lib/issues';
 import { FIELDS, MAX_FIELD_NAME, defaultFieldName, genericFieldName, hasField } from '../lib/fields';
+import { isTodo } from '../lib/todo';
 import { downloadJSON, sanitizeKey, uid, cls } from '../lib/utils';
 import { newColumnId } from '../templates';
 import { useBoard } from './board-context';
@@ -19,7 +20,7 @@ const EMOJIS = ['🎮', '🏠', '💻', '📋', '🚀', '🎨', '🎵', '🧩', 
 const issuesCount = (n: number) => count(n, 'issue');
 
 export function SettingsView() {
-  const { perms } = useBoard();
+  const { board, perms } = useBoard();
   if (!perms.admin) {
     return (
       <div className="settings-view">
@@ -44,11 +45,11 @@ export function SettingsView() {
         <h1>{t('Board settings')}</h1>
       </div>
       <General />
-      <Columns />
-      <IssueTypes />
+      {!isTodo(board) && <Columns />}
+      {!isTodo(board) && <IssueTypes />}
       <FieldNamesPanel />
       <ListEditor title={t('Labels')} hint={t('Suggestions for the Labels field. Members can also create new labels right in an issue.')} field="labels" chips />
-      <ListEditor title={t('Components')} hint={t('Project areas: "Gameplay", "Graphics"… or rooms and areas of life for a home board.')} field="components" />
+      {hasField(board, 'components') && <ListEditor title={t('Components')} hint={t('Project areas: "Gameplay", "Graphics"… or rooms and areas of life for a home board.')} field="components" />}
       <ExportPanel />
       {perms.owner && <DangerZone />}
     </div>
@@ -63,9 +64,11 @@ function BoardSummary() {
         {board.icon} {board.name} <span className="muted">({board.key})</span>
       </div>
       {board.description && <p>{board.description}</p>}
-      <div className="muted small">
-        {t('Columns:')} {board.columns.map((c) => c.name).join(' → ')}
-      </div>
+      {!isTodo(board) && (
+        <div className="muted small">
+          {t('Columns:')} {board.columns.map((c) => c.name).join(' → ')}
+        </div>
+      )}
     </div>
   );
 }

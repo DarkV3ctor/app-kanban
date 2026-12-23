@@ -4,12 +4,14 @@ import { useApp, useDiscardGuard } from '../app-context';
 import { t } from '../i18n';
 import { LINK_TYPES, epicOf, fieldLabel, inverseLink, isEpic, linkName, linkValue, renderHistoryValue } from '../lib/issues';
 import { MAX_BUILD, fieldHint, fieldName, hasField } from '../lib/fields';
+import { isTodo } from '../lib/todo';
 import { columnCategory, formatDateTime, rankBetween, timeAgo, uid, cls, isDone } from '../lib/utils';
 import { BoardContext, useBoard } from './board-context';
 import { Icon, TypeIcon } from './Icons';
 import { ActionMenu, Avatar, InlineText, Modal, ProgressBar, Select, memberOf } from './ui';
 import { MarkdownEditor, MarkdownView, toggleMarkdownTask } from './markdown';
 import { CoverEditor } from './Cover';
+import { TodoToggles } from './TodoView';
 import { AssigneePicker, ComponentsPicker, EpicPicker, LabelsPicker, PriorityPicker, StatusBadge, StatusPicker, TypePicker, VersionPicker } from './IssueFields';
 
 /** Keep in sync with validIssue() in firestore.rules. */
@@ -148,7 +150,7 @@ export function IssueDialog({ issue, onClose }: { issue: Issue; onClose: () => v
               <Description issue={issue} canEdit={canEdit} onSave={(d) => set({ description: d })} />
               <Checklist issue={issue} canEdit={canEdit} onChange={(c) => set({ checklist: c })} />
               {isEpic(board, issue) && <EpicChildren epic={issue} />}
-              <Links issue={issue} canEdit={canEdit} />
+              {!isTodo(board) && <Links issue={issue} canEdit={canEdit} />}
               <Activity issue={issue} />
             </div>
             <aside className="issue-side">
@@ -161,21 +163,28 @@ export function IssueDialog({ issue, onClose }: { issue: Issue; onClose: () => v
                   </span>
                 )}
               </div>
+              {isTodo(board) && <TodoToggles issue={issue} />}
               <div className="details">
                 <div className="details-title">{f('details')}</div>
                 <Detail label={f('assigneeId')}>
                   <AssigneePicker board={board} value={issue.assigneeId} onChange={(v) => set({ assigneeId: v })} disabled={!canEdit} meId={user.ghId} />
                 </Detail>
-                <Detail label={f('reporterId')}>
-                  <AssigneePicker board={board} value={issue.reporterId} onChange={(v) => v && set({ reporterId: v })} disabled={!canEdit} placeholder="—" />
-                </Detail>
-                <Detail label={f('priority')}>
-                  <PriorityPicker board={board} value={issue.priority} onChange={(p) => set({ priority: p })} disabled={!canEdit} />
-                </Detail>
-                <Detail label={f('type')}>
-                  {/* An epic is not part of another epic (as when an epic is created). */}
-                  <TypePicker board={board} value={issue.type} onChange={(v) => set(isEpic(board, { type: v }) ? { type: v, epicId: null } : { type: v })} disabled={!canEdit} />
-                </Detail>
+                {hasField(board, 'reporterId') && (
+                  <Detail label={f('reporterId')}>
+                    <AssigneePicker board={board} value={issue.reporterId} onChange={(v) => v && set({ reporterId: v })} disabled={!canEdit} placeholder="—" />
+                  </Detail>
+                )}
+                {hasField(board, 'priority') && (
+                  <Detail label={f('priority')}>
+                    <PriorityPicker board={board} value={issue.priority} onChange={(p) => set({ priority: p })} disabled={!canEdit} />
+                  </Detail>
+                )}
+                {hasField(board, 'type') && (
+                  <Detail label={f('type')}>
+                    {/* An epic is not part of another epic (as when an epic is created). */}
+                    <TypePicker board={board} value={issue.type} onChange={(v) => set(isEpic(board, { type: v }) ? { type: v, epicId: null } : { type: v })} disabled={!canEdit} />
+                  </Detail>
+                )}
                 {hasField(board, 'releaseDate') && (
                   <Detail label={f('releaseDate')}>
                     <DateInput value={issue.releaseDate} onSave={(v) => set({ releaseDate: v })} disabled={!canEdit} />
@@ -184,9 +193,11 @@ export function IssueDialog({ issue, onClose }: { issue: Issue; onClose: () => v
                 <Detail label={f('labels')}>
                   <LabelsPicker board={board} issues={issues} value={issue.labels} onChange={(l) => set({ labels: l })} disabled={!canEdit} />
                 </Detail>
-                <Detail label={f('components')}>
-                  <ComponentsPicker board={board} value={issue.components} onChange={(c) => set({ components: c })} disabled={!canEdit} />
-                </Detail>
+                {hasField(board, 'components') && (
+                  <Detail label={f('components')}>
+                    <ComponentsPicker board={board} value={issue.components} onChange={(c) => set({ components: c })} disabled={!canEdit} />
+                  </Detail>
+                )}
                 <Detail label={f('fixVersionId')}>
                   <VersionPicker board={board} value={issue.fixVersionId} onChange={(v) => set({ fixVersionId: v })} disabled={!canEdit} />
                 </Detail>
@@ -195,17 +206,21 @@ export function IssueDialog({ issue, onClose }: { issue: Issue; onClose: () => v
                     <TextInput value={issue.build} onSave={(v) => set({ build: v })} disabled={!canEdit} placeholder={t('e.g. 0.4.2 (1234)')} maxLength={MAX_BUILD} />
                   </Detail>
                 )}
-                {!isEpic(board, issue) && (
+                {hasField(board, 'epicId') && !isEpic(board, issue) && (
                   <Detail label={f('epicId')}>
                     <EpicPicker board={board} issues={issues} value={issue.epicId} onChange={(v) => set({ epicId: v })} disabled={!canEdit} selfId={issue.id} />
                   </Detail>
                 )}
-                <Detail label={f('storyPoints')}>
-                  <NumberInput value={issue.storyPoints} onSave={(v) => set({ storyPoints: v })} disabled={!canEdit} placeholder={fieldHint(board, 'storyPoints', '')} />
-                </Detail>
-                <Detail label={f('estimate')}>
-                  <TextInput value={issue.estimate} onSave={(v) => set({ estimate: v })} disabled={!canEdit} placeholder={fieldHint(board, 'estimate', t('e.g. 3d 4h'))} />
-                </Detail>
+                {hasField(board, 'storyPoints') && (
+                  <Detail label={f('storyPoints')}>
+                    <NumberInput value={issue.storyPoints} onSave={(v) => set({ storyPoints: v })} disabled={!canEdit} placeholder={fieldHint(board, 'storyPoints', '')} />
+                  </Detail>
+                )}
+                {hasField(board, 'estimate') && (
+                  <Detail label={f('estimate')}>
+                    <TextInput value={issue.estimate} onSave={(v) => set({ estimate: v })} disabled={!canEdit} placeholder={fieldHint(board, 'estimate', t('e.g. 3d 4h'))} />
+                  </Detail>
+                )}
                 <Detail label={f('dueDate')}>
                   <DateInput value={issue.dueDate} onSave={(v) => set({ dueDate: v })} disabled={!canEdit} />
                 </Detail>

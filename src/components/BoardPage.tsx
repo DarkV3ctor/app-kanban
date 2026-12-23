@@ -5,11 +5,13 @@ import { navigate, setQueryParam, type Route } from '../router';
 import { permsFor, roleName, cls } from '../lib/utils';
 import { t, tk } from '../i18n';
 import { boardViews, viewName, type ViewId } from '../templates';
+import { isTodo } from '../lib/todo';
 import { EMPTY_FILTERS, diffIssue, statusSideEffects, type Filters } from '../lib/issues';
 import { BoardContext, type BoardCtx } from './board-context';
 import { EmptyState, ErrorBoundary, ErrorPanel, Modal, Spinner } from './ui';
 import { Icon } from './Icons';
 import { KanbanView } from './KanbanView';
+import { TodoNav, TodoView } from './TodoView';
 import { ListView } from './ListView';
 import { CalendarView } from './CalendarView';
 import { ReleasesView } from './ReleasesView';
@@ -194,7 +196,10 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
       if (e.key === 'c' || e.key === '\u0441' /* Cyrillic layout */) {
         if (perms.edit) {
           e.preventDefault();
-          setCreating({});
+          // To-do boards: the line that adds a task, when it is there.
+          const add = document.querySelector<HTMLInputElement>('.todo-add input');
+          if (add) add.focus();
+          else setCreating({});
         }
       } else if (e.key === '/') {
         const s = document.querySelector<HTMLInputElement>('.filter-search input');
@@ -242,6 +247,7 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
   const views = VIEWS.filter((v) => allowed.includes(v.id));
   const current = views.find((v) => v.id === view) ?? views[0];
   const label = (v: (typeof VIEWS)[number]) => viewName(board.template, v.id) ?? t(v.name);
+  const todo = isTodo(board);
   const myRole = board.ownerId === user.ghId ? 'owner' : board.members[user.ghId];
 
   return (
@@ -267,7 +273,8 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
             </button>
           </div>
           <nav className="sidebar-nav">
-            {views.map((v) => (
+            {todo && <TodoNav active={current.id === 'board'} onNavigate={() => setSidebarOpen(false)} />}
+            {views.filter((v) => !todo || v.id !== 'board').map((v) => (
               <a
                 key={v.id}
                 href={`#/b/${board.id}${v.id === 'board' ? '' : '/' + v.id}`}
@@ -306,7 +313,7 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
           {issues === null ? (
             <Spinner label={t('Loading issues…')} />
           ) : current.id === 'board' ? (
-            <KanbanView />
+            todo ? <TodoView /> : <KanbanView />
           ) : current.id === 'list' ? (
             <ListView />
           ) : current.id === 'calendar' ? (

@@ -7,6 +7,7 @@ import { count, t } from '../i18n';
 import { TEMPLATES } from '../templates';
 import { buildSampleIssues, prepareImport } from '../lib/issues';
 import { permsFor, rankBetween, readPref, roleName, sanitizeKey, suggestKey, cls, writePref } from '../lib/utils';
+import { isTodo } from '../lib/todo';
 import { ProjectSelect } from './ProjectSelect';
 import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, SearchBox, Spinner } from './ui';
 import { Icon } from './Icons';
@@ -324,22 +325,27 @@ function CreateBoardDialog({ onClose }: { onClose: () => void }) {
 function TemplatePreview({ templateId }: { templateId: string }) {
   const template = TEMPLATES.find((x) => x.id === templateId)!;
   const { draft } = template.build();
+  const todo = isTodo(draft);
   return (
     <div className="template-preview">
-      <div>
-        <span className="muted small">{t('Columns:')}</span> {draft.columns.map((c) => c.name).join(' → ')}
-      </div>
-      <div>
-        <span className="muted small">{t('Issue types:')}</span> {draft.issueTypes.map((x) => x.name).join(', ')}
-      </div>
+      {!todo && (
+        <>
+          <div>
+            <span className="muted small">{t('Columns:')}</span> {draft.columns.map((c) => c.name).join(' → ')}
+          </div>
+          <div>
+            <span className="muted small">{t('Issue types:')}</span> {draft.issueTypes.map((x) => x.name).join(', ')}
+          </div>
+        </>
+      )}
       {draft.components.length > 0 && (
         <div>
-          <span className="muted small">{t('Components:')}</span> {draft.components.join(', ')}
+          <span className="muted small">{todo ? t('Folders:') : t('Components:')}</span> {draft.components.join(', ')}
         </div>
       )}
       {draft.versions.length > 0 && (
         <div>
-          <span className="muted small">{t('Versions:')}</span> {draft.versions.map((v) => v.name).join(', ')}
+          <span className="muted small">{todo ? t('Lists:') : t('Versions:')}</span> {draft.versions.map((v) => v.name).join(', ')}
         </div>
       )}
     </div>

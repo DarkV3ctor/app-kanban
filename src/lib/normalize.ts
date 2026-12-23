@@ -126,6 +126,7 @@ function normalizeVersion(v: unknown, i: number): Version {
     status: oneOf(o.status, VERSION_STATUSES, 'unreleased'),
     startDate: strOrNull(o.startDate),
     releaseDate: strOrNull(o.releaseDate),
+    folder: str(o.folder),
   };
 }
 
@@ -216,6 +217,7 @@ export function normalizeIssue(raw: unknown, id: string): Issue {
     storyPoints: numOrNull(o.storyPoints),
     estimate: str(o.estimate),
     dueDate: strOrNull(o.dueDate),
+    myDay: dateOrNull(o.myDay),
     checklist: list(o.checklist).map(normalizeChecklistItem),
     links: list(o.links)
       .map(normalizeLink)

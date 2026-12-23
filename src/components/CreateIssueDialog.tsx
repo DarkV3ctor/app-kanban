@@ -84,14 +84,16 @@ export function CreateIssueDialog({ defaults, onClose }: { defaults: Partial<Iss
         </>
       }
     >
-      <div className="form-grid">
-        <Field label={fieldName(board, 'type')}>
-          <TypePicker board={board} value={d.type} onChange={changeType} />
-        </Field>
-        <Field label={t('Status')}>
-          <StatusPicker board={board} value={d.status} onChange={(s) => set({ status: s })} />
-        </Field>
-      </div>
+      {hasField(board, 'type') && (
+        <div className="form-grid">
+          <Field label={fieldName(board, 'type')}>
+            <TypePicker board={board} value={d.type} onChange={changeType} />
+          </Field>
+          <Field label={t('Status')}>
+            <StatusPicker board={board} value={d.status} onChange={(s) => set({ status: s })} />
+          </Field>
+        </div>
+      )}
       <Field label={t('Summary *')}>
         <input
           className="input input-lg"
@@ -138,9 +140,11 @@ export function CreateIssueDialog({ defaults, onClose }: { defaults: Partial<Iss
         <Field label={fieldName(board, 'assigneeId')}>
           <AssigneePicker board={board} value={d.assigneeId} onChange={(v) => set({ assigneeId: v })} meId={user.ghId} />
         </Field>
-        <Field label={fieldName(board, 'priority')}>
-          <PriorityPicker board={board} value={d.priority} onChange={(p) => set({ priority: p })} />
-        </Field>
+        {hasField(board, 'priority') && (
+          <Field label={fieldName(board, 'priority')}>
+            <PriorityPicker board={board} value={d.priority} onChange={(p) => set({ priority: p })} />
+          </Field>
+        )}
         {hasField(board, 'releaseDate') && (
           <Field label={fieldName(board, 'releaseDate')}>
             <input className="input" type="date" value={d.releaseDate ?? ''} onChange={(e) => set({ releaseDate: e.target.value || null })} />
@@ -149,9 +153,11 @@ export function CreateIssueDialog({ defaults, onClose }: { defaults: Partial<Iss
         <Field label={fieldName(board, 'labels')}>
           <LabelsPicker board={board} issues={issues} value={d.labels} onChange={(l) => set({ labels: l })} />
         </Field>
-        <Field label={fieldName(board, 'components')}>
-          <ComponentsPicker board={board} value={d.components} onChange={(c) => set({ components: c })} />
-        </Field>
+        {hasField(board, 'components') && (
+          <Field label={fieldName(board, 'components')}>
+            <ComponentsPicker board={board} value={d.components} onChange={(c) => set({ components: c })} />
+          </Field>
+        )}
         <Field label={fieldName(board, 'fixVersionId')}>
           <VersionPicker board={board} value={d.fixVersionId} onChange={(v) => set({ fixVersionId: v })} />
         </Field>
@@ -160,26 +166,30 @@ export function CreateIssueDialog({ defaults, onClose }: { defaults: Partial<Iss
             <input className="input" value={d.build} onChange={(e) => set({ build: e.target.value })} placeholder={t('e.g. 0.4.2 (1234)')} maxLength={MAX_BUILD} />
           </Field>
         )}
-        {!typeIsEpic && (
+        {hasField(board, 'epicId') && !typeIsEpic && (
           <Field label={fieldName(board, 'epicId')}>
             <EpicPicker board={board} issues={issues} value={d.epicId} onChange={(v) => set({ epicId: v })} />
           </Field>
         )}
-        <Field label={fieldName(board, 'storyPoints')}>
-          <input
-            className="input"
-            inputMode="decimal"
-            value={d.storyPoints ?? ''}
-            onChange={(e) => set({ storyPoints: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) || 0 })}
-            placeholder={fieldHint(board, 'storyPoints', '—')}
-          />
-        </Field>
+        {hasField(board, 'storyPoints') && (
+          <Field label={fieldName(board, 'storyPoints')}>
+            <input
+              className="input"
+              inputMode="decimal"
+              value={d.storyPoints ?? ''}
+              onChange={(e) => set({ storyPoints: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) || 0 })}
+              placeholder={fieldHint(board, 'storyPoints', '—')}
+            />
+          </Field>
+        )}
         <Field label={fieldName(board, 'dueDate')}>
           <input className="input" type="date" value={d.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />
         </Field>
-        <Field label={fieldName(board, 'estimate')}>
-          <input className="input" value={d.estimate} onChange={(e) => set({ estimate: e.target.value })} placeholder={fieldHint(board, 'estimate', t('e.g. 2d 4h'))} maxLength={50} />
-        </Field>
+        {hasField(board, 'estimate') && (
+          <Field label={fieldName(board, 'estimate')}>
+            <input className="input" value={d.estimate} onChange={(e) => set({ estimate: e.target.value })} placeholder={fieldHint(board, 'estimate', t('e.g. 2d 4h'))} maxLength={50} />
+          </Field>
+        )}
       </div>
     </Modal>
   );

@@ -61,6 +61,7 @@ export function newIssueDraft(board: Board, me: AppUser, over: Partial<IssueDraf
     storyPoints: null,
     estimate: '',
     dueDate: null,
+    myDay: null,
     checklist: (it?.checklist ?? []).map((text) => ({ id: uid(8), text, done: false })),
     links: [],
     rank: Date.now(),
@@ -99,6 +100,7 @@ export function buildSampleIssues(setup: BoardSetup, samples: SampleIssue[], use
       storyPoints: s.storyPoints ?? null,
       estimate: s.estimate ?? '',
       dueDate: s.dueInDays !== undefined ? addDays(todayISO(), s.dueInDays) : null,
+      myDay: s.myDay ? todayISO() : null,
       checklist: s.checklist
         ? s.checklist.map(([text, done]) => ({ id: uid(8), text, done }))
         : (it?.checklist ?? []).map((text) => ({ id: uid(8), text, done: false })),

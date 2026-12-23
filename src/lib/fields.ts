@@ -44,9 +44,10 @@ export function isFieldKey(v: string): v is FieldKey {
 
 const templateOf = (board: Pick<Board, 'template'>) => TEMPLATES.find((x) => x.id === board.template);
 
-/** Whether this board has the field (the build, for example, exists only on game dev boards). */
+/** Whether this board has the field (the build, for example, exists only on game dev boards, and to-do boards have no epics). */
 export function hasField(board: Pick<Board, 'template'>, key: FieldKey): boolean {
-  return !OPTIONAL_FIELDS.includes(key) || !!templateOf(board)?.extraFields?.includes(key);
+  const tpl = templateOf(board);
+  return OPTIONAL_FIELDS.includes(key) ? !!tpl?.extraFields?.includes(key) : !tpl?.hiddenFields?.includes(key);
 }
 
 /**

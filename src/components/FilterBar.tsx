@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { useApp } from '../app-context';
 import { EMPTY_FILTERS, filtersActive, isEpic, type Filters } from '../lib/issues';
 import { PRIORITIES, cls } from '../lib/utils';
-import { fieldName, nobodyLabel, priorityLabel } from '../lib/fields';
+import { fieldName, hasField, nobodyLabel, priorityLabel } from '../lib/fields';
+import { isTodo } from '../lib/todo';
 import { t } from '../i18n';
 import type { Priority } from '../types';
 import { useBoard } from './board-context';
@@ -57,7 +58,9 @@ export function FilterBar({ extra, showHideDone }: { extra?: ReactNode; showHide
           <Avatar info={null} size={30} title={nobodyLabel(board)} />
         </button>
       </div>
-      <FilterSelect label={fieldName(board, 'type')} value={filters.types} onChange={(v) => set('types', v)} options={board.issueTypes.map((t) => ({ value: t.id, label: t.name, icon: <TypeIcon type={t} /> }))} />
+      {hasField(board, 'type') && (
+        <FilterSelect label={fieldName(board, 'type')} value={filters.types} onChange={(v) => set('types', v)} options={board.issueTypes.map((t) => ({ value: t.id, label: t.name, icon: <TypeIcon type={t} /> }))} />
+      )}
       <FilterSelect
         label={fieldName(board, 'priority')}
         value={filters.priorities}
@@ -68,7 +71,7 @@ export function FilterBar({ extra, showHideDone }: { extra?: ReactNode; showHide
         })}
       />
       {board.labels.length > 0 && <FilterSelect label={fieldName(board, 'labels')} value={filters.labels} onChange={(v) => set('labels', v)} options={board.labels.map((l) => ({ value: l, label: l }))} />}
-      {board.components.length > 0 && (
+      {hasField(board, 'components') && board.components.length > 0 && (
         <FilterSelect label={fieldName(board, 'components')} value={filters.components} onChange={(v) => set('components', v)} options={board.components.map((l) => ({ value: l, label: l }))} />
       )}
       {board.versions.length > 0 && (
@@ -76,7 +79,7 @@ export function FilterBar({ extra, showHideDone }: { extra?: ReactNode; showHide
           label={fieldName(board, 'fixVersionId')}
           value={filters.versions}
           onChange={(v) => set('versions', v)}
-          options={[...board.versions.filter((v) => v.status !== 'archived').map((v) => ({ value: v.id, label: v.name, icon: <Icon name="release" size={14} /> })), { value: 'none', label: t('No version') }]}
+          options={[...board.versions.filter((v) => v.status !== 'archived').map((v) => ({ value: v.id, label: v.name, icon: <Icon name={isTodo(board) ? 'list' : 'release'} size={14} /> })), { value: 'none', label: isTodo(board) ? t('Tasks') : t('No version') }]}
         />
       )}
       {epics.length > 0 && (
