@@ -9,7 +9,8 @@ import { downloadJSON, sanitizeKey, uid, cls } from '../lib/utils';
 import { newColumnId } from '../templates';
 import { useBoard } from './board-context';
 import { Icon, TYPE_GLYPHS, TypeIcon } from './Icons';
-import { Field, LabelChip, Modal, ProjectSelect, Select } from './ui';
+import { ProjectSelect } from './ProjectSelect';
+import { Field, LabelChip, Modal, Select } from './ui';
 import { MarkdownEditor } from './markdown';
 
 const COLORS = ['#1D7AFC', '#22A06B', '#E2483D', '#E56910', '#B38600', '#904EE2', '#6E5DC6', '#CD519D', '#1D9AAA', '#626F86'];
@@ -89,7 +90,7 @@ function General() {
       <Field label={t('Description')}>
         <textarea className="input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
       </Field>
-      <Field label={t('Project')} hint={t('A label on the board list, for example Home or Work')}>
+      <Field label={t('Board label')} hint={t('Shown on the board list: Home, Work or your own')}>
         <ProjectSelect value={board.project} onChange={(project) => updateBoard({ project })} />
       </Field>
       <div className="form-grid">

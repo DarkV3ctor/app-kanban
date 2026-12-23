@@ -1,7 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Board, ColumnCategory, MemberInfo } from '../types';
-import { MAX_PROJECT } from '../lib/normalize';
 import { cls, hashColor } from '../lib/utils';
 import { Icon } from './Icons';
 import { t } from '../i18n';
@@ -281,7 +280,8 @@ export function Popover({
     <div
       ref={ref}
       className="popover"
-      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, maxHeight: pos?.maxH, visibility: pos ? 'visible' : 'hidden' }}
+      // Off-screen until placed, not hidden: a hidden search box could not take the focus.
+      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, maxHeight: pos?.maxH }}
     >
       {children}
     </div>,
@@ -351,15 +351,28 @@ export function Select({
   }, [options, q]);
   const canCreate = allowCreate && q.trim() && !options.some((o) => o.label.toLowerCase() === q.trim().toLowerCase());
   const items: (Option & { create?: boolean; clear?: boolean })[] = [
-    ...(clearable && !multi ? [{ value: '__clear', label: clearLabel, clear: true }] : []),
+    // Not while searching: Enter would clear the value instead of picking the match.
+    ...(clearable && !multi && !q.trim() ? [{ value: '__clear', label: clearLabel, clear: true }] : []),
     ...filtered,
     ...(canCreate ? [{ value: q.trim(), label: createLabel(q.trim()), create: true }] : []),
   ];
 
+  const show = () => {
+    // Start on the current value, so that Enter keeps it.
+    setActive(Math.max(0, items.findIndex((o) => selectedValues.includes(o.value))));
+    setOpen(true);
+  };
+
+  const close = () => {
+    setOpen(false);
+    setQ('');
+    btn.current?.focus({ preventScroll: true });
+  };
+
   const pick = (o: Option & { clear?: boolean }) => {
     if (o.clear) {
+      close();
       onChange(null);
-      setOpen(false);
       return;
     }
     if (multi) {
@@ -369,15 +382,9 @@ export function Select({
       onChange([...set]);
       setQ('');
     } else {
+      close();
       onChange(o.value);
-      setOpen(false);
     }
-  };
-
-  const close = () => {
-    setOpen(false);
-    setQ('');
-    setActive(0);
   };
 
   return (
@@ -386,7 +393,7 @@ export function Select({
         ref={btn}
         type="button"
         className={cls('select-trigger', triggerClass, open && 'is-open')}
-        onClick={() => !disabled && setOpen((o) => !o)}
+        onClick={() => (open ? close() : show())}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -413,7 +420,8 @@ export function Select({
           {showSearch && (
             <div className="popover-search">
               <input
-                autoFocus
+                // Not on touch screens, where the keyboard would cover the list.
+                autoFocus={matchMedia('(hover: hover)').matches}
                 value={q}
                 placeholder={allowCreate ? t('Find or create…') : t('Search…')}
                 onChange={(e) => {
@@ -436,7 +444,7 @@ export function Select({
             </div>
           )}
           <div className="menu" role="listbox" aria-multiselectable={multi}>
-            {items.length === 0 && <div className="menu-empty">{t('Nothing found')}</div>}
+            {items.length === 0 && !allowCreate && <div className="menu-empty">{t('Nothing found')}</div>}
             {items.map((o, i) => {
               const isSel = !o.create && !o.clear && selectedValues.includes(o.value);
               return (
@@ -459,23 +467,10 @@ export function Select({
               );
             })}
           </div>
+          {allowCreate && !q.trim() && <div className="menu-empty small">{t('To add your own, type its name above')}</div>}
         </Popover>
       )}
     </div>
-  );
-}
-
-/** The project a board belongs to: Home, Work or any other typed name ('' = none). */
-export function ProjectSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <Select
-      options={[t('Home'), t('Work')].map((x) => ({ value: x, label: x }))}
-      value={value}
-      onChange={(v) => onChange(((v as string | null) ?? '').slice(0, MAX_PROJECT))}
-      placeholder={t('None')}
-      allowCreate
-      clearable
-    />
   );
 }
 
@@ -550,6 +545,7 @@ export function InlineText({
   placeholder,
   multiline,
   maxLength,
+  onClose,
 }: {
   value: string;
   onSave: (v: string) => void;
@@ -558,8 +554,10 @@ export function InlineText({
   placeholder?: string;
   multiline?: boolean;
   maxLength?: number;
+  /** For a text shown by the parent: the editor is open from the start, and this is called when it closes. */
+  onClose?: () => void;
 }) {
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(!!onClose);
   const [v, setV] = useState(value);
   useEffect(() => {
     if (!edit) setV(value);
@@ -577,8 +575,12 @@ export function InlineText({
       </div>
     );
   }
-  const commit = () => {
+  const close = () => {
     setEdit(false);
+    onClose?.();
+  };
+  const commit = () => {
+    close();
     const t = v.trim();
     if (t && t !== value) onSave(t);
   };
@@ -588,6 +590,8 @@ export function InlineText({
     maxLength,
     className: cls('inline-input', className),
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV(e.target.value),
+    // The caret starts at the end of the text; browsers put it at the start of a textarea.
+    onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => e.target.setSelectionRange(e.target.value.length, e.target.value.length),
     onBlur: commit,
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === 'Enter' && !(e.shiftKey && multiline)) {
@@ -597,7 +601,7 @@ export function InlineText({
       if (e.key === 'Escape') {
         e.stopPropagation();
         setV(value);
-        setEdit(false);
+        close();
       }
     },
   };

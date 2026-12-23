@@ -6,8 +6,9 @@ import { navigate } from '../router';
 import { count, t } from '../i18n';
 import { TEMPLATES } from '../templates';
 import { buildSampleIssues, prepareImport } from '../lib/issues';
-import { permsFor, rankBetween, roleName, sanitizeKey, suggestKey, cls } from '../lib/utils';
-import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, ProjectSelect, Spinner } from './ui';
+import { permsFor, rankBetween, readPref, roleName, sanitizeKey, suggestKey, cls, writePref } from '../lib/utils';
+import { ProjectSelect } from './ProjectSelect';
+import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, Select, Spinner } from './ui';
 import { Icon } from './Icons';
 
 export function BoardsPage() {
@@ -50,15 +51,21 @@ export function BoardsPage() {
     }, t('Board imported'));
   };
 
-  const sorted = boards ? [...boards].sort((a, b) => a.rank - b.rank) : null;
+  const [sort, setSort] = useState<string>(() => readPref('kb-boards-sort', 'manual'));
+  const byLabel = sort === 'label';
+  // By label: alphabetically, boards without one last; those with the same label keep their manual order.
+  const compareLabels = (a: Board, b: Board) => Number(!a.project) - Number(!b.project) || a.project.localeCompare(b.project);
+  const sorted = boards ? [...boards].sort((a, b) => (byLabel && compareLabels(a, b)) || a.rank - b.rank) : null;
+  /** The boards among which a board can be moved: all, or those with the same label while sorted by it. */
+  const peers = (b: Board) => (sorted ?? []).filter((x) => !byLabel || x.project === b.project);
 
   // The board being dragged and the one under it, whose place it takes when dropped.
   const [drag, setDrag] = useState<{ id: string; over: string } | null>(null);
-  const move = (list: Board[], id: string, to: number) => {
-    if (to < 0 || list[to]?.id === id) return;
-    const rest = list.filter((b) => b.id !== id);
+  const move = (b: Board, to: number) => {
+    if (to < 0 || peers(b)[to]?.id === b.id) return;
+    const rest = peers(b).filter((x) => x.id !== b.id);
     // shortcut: no renumbering, so dozens of moves into the same gap run out of precision; renumber as KanbanView does if that happens
-    run(store.updateBoard(id, { rank: rankBetween(rest[to - 1]?.rank, rest[to]?.rank) }));
+    run(store.updateBoard(b.id, { rank: rankBetween(rest[to - 1]?.rank, rest[to]?.rank) }));
   };
 
   return (
@@ -69,6 +76,24 @@ export function BoardsPage() {
           <p className="muted">{t('Your projects and the boards you have been given access to.')}</p>
         </div>
         <div className="page-actions">
+          {sorted && sorted.length > 1 && (
+            <>
+              <span className="inline-label">{t('Sort')}</span>
+              <Select
+                value={byLabel ? 'label' : 'manual'}
+                onChange={(v) => {
+                  setSort(v as string);
+                  writePref('kb-boards-sort', v as string);
+                }}
+                options={[
+                  { value: 'manual', label: t('Manual order') },
+                  { value: 'label', label: t('By label') },
+                ]}
+                triggerClass="filter-btn"
+                ariaLabel={t('Sort')}
+              />
+            </>
+          )}
           {canCreate && (
             <>
               <button className="btn btn-subtle" onClick={() => fileRef.current?.click()} title={t('Create a board from a JSON export file')}>
@@ -128,12 +153,15 @@ export function BoardsPage() {
           onDrop={(e) => {
             if (!drag) return;
             e.preventDefault();
-            move(sorted, drag.id, sorted.findIndex((b) => b.id === drag.over));
+            const b = sorted.find((x) => x.id === drag.id);
+            if (b) move(b, peers(b).findIndex((x) => x.id === drag.over));
             setDrag(null);
           }}
           onDragEnd={() => setDrag(null)}
         >
-          {sorted.map((b, i) => {
+          {sorted.map((b) => {
+            const group = peers(b);
+            const i = group.indexOf(b);
             // The place is stored in the board, so only its admins can change it (see firestore.rules).
             const canMove = permsFor(b, user.ghId).admin;
             return (
@@ -147,7 +175,12 @@ export function BoardsPage() {
                   e.dataTransfer.setDragImage(e.currentTarget, e.clientX - r.left, e.clientY - r.top);
                   setDrag({ id: b.id, over: b.id });
                 }}
-                onDragEnter={() => drag && drag.over !== b.id && setDrag({ ...drag, over: b.id })}
+                onDragEnter={() => {
+                  if (!drag) return;
+                  // Over a board it cannot be moved to, the dragged one stays where it is.
+                  const over = group.some((x) => x.id === drag.id) ? b.id : drag.id;
+                  if (over !== drag.over) setDrag({ ...drag, over });
+                }}
               >
                 <a className="board-card" href={`#/b/${b.id}`} style={{ ['--board-color' as string]: b.color }}>
                   <div className="board-card-top">
@@ -178,8 +211,8 @@ export function BoardsPage() {
                     buttonClass="card-menu"
                     label={t('Actions for {key}', { key: b.name })}
                     actions={[
-                      { label: t('Move towards the start'), icon: 'arrowUp', onClick: () => move(sorted, b.id, i - 1), hidden: i === 0 },
-                      { label: t('Move towards the end'), icon: 'arrowDown', onClick: () => move(sorted, b.id, i + 1), hidden: i === sorted.length - 1 },
+                      { label: t('Move towards the start'), icon: 'arrowUp', onClick: () => move(b, i - 1), hidden: i === 0 },
+                      { label: t('Move towards the end'), icon: 'arrowDown', onClick: () => move(b, i + 1), hidden: i === group.length - 1 },
                     ]}
                   />
                 )}
@@ -271,7 +304,7 @@ function CreateBoardDialog({ onClose }: { onClose: () => void }) {
       <Field label={t('Description')}>
         <textarea className="input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('What this board is about (optional)')} maxLength={5000} />
       </Field>
-      <Field label={t('Project')} hint={t('A label on the board list, for example Home or Work')}>
+      <Field label={t('Board label')} hint={t('Shown on the board list: Home, Work or your own')}>
         <ProjectSelect value={project} onChange={setProject} />
       </Field>
       {template.build().samples.length > 0 && (

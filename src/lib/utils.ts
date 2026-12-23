@@ -162,6 +162,23 @@ export function cls(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
 }
 
+/** View settings remembered in this browser (cleared on sign-out). */
+export function readPref<T extends string>(k: string, def: T): T {
+  try {
+    return (localStorage.getItem(k) as T) || def;
+  } catch {
+    return def;
+  }
+}
+
+export function writePref(k: string, v: string): void {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function sanitizeKey(s: string): string {
   return s
     .toUpperCase()

@@ -1032,6 +1032,8 @@ textarea.input {
 }
 .page-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 .board-grid {
@@ -1717,6 +1719,26 @@ textarea.input {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+/* Click to rename: only the text itself, so the rest of the card still opens the issue. */
+.card-title.is-editable {
+  align-self: flex-start;
+  border-radius: var(--radius);
+  cursor: text;
+}
+.card-title.is-editable:hover {
+  background: var(--bg-hover);
+}
+/* The editor's border and padding stick out of the text box, so the title does not move. */
+.card .inline-input.card-title-input {
+  display: block;
+  border-width: 2px;
+  width: calc(100% + 16px);
+  margin: -4px -8px;
+  font-size: 14px;
+  line-height: 20px;
+  resize: none;
+  field-sizing: content;
 }
 .card-tags {
   display: flex;

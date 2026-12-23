@@ -1,10 +1,11 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import type { Board, Issue } from '../types';
 import { dueState, formatDate, hashColor, isDone, cls, todayISO } from '../lib/utils';
 import { fieldName, hasField, nobodyLabel, pointsAreRating, priorityLabel } from '../lib/fields';
 import { Icon, PriorityIcon, TypeIcon } from './Icons';
 import { t } from '../i18n';
-import { Avatar, LabelChip, memberOf } from './ui';
+import type { BoardCtx } from './board-context';
+import { Avatar, InlineText, LabelChip, memberOf } from './ui';
 import { CoverImage } from './Cover';
 
 /** A release date on a card: the full date while it is ahead, just the year once it is out. */
@@ -24,9 +25,22 @@ interface Props {
   epic?: Issue;
   onOpen: (i: Issue) => void;
   dragging?: boolean;
+  /** Whether the title is being edited on the card. */
+  renaming: boolean;
+  /** Starts (issue id) or ends (null) editing the title; absent when you may not edit. */
+  setRenaming?: (id: string | null) => void;
+  updateIssue: BoardCtx['updateIssue'];
 }
 
-export const IssueCard = memo(function IssueCard({ board, issue, epic, onOpen, dragging }: Props) {
+export const IssueCard = memo(function IssueCard({ board, issue, epic, onOpen, dragging, renaming, setRenaming, updateIssue }: Props) {
+  const card = useRef<HTMLDivElement>(null);
+  // Enter and Escape remove the focused editor: the focus goes back to the card, not to the top of the page.
+  useEffect(() => {
+    if (!renaming) return;
+    return () => {
+      if (document.activeElement === document.body) card.current?.focus({ preventScroll: true });
+    };
+  }, [renaming]);
   const type = board.issueTypes.find((t) => t.id === issue.type);
   const done = isDone(board, issue);
   const due = dueState(issue.dueDate, done);
@@ -38,6 +52,7 @@ export const IssueCard = memo(function IssueCard({ board, issue, epic, onOpen, d
 
   return (
     <div
+      ref={card}
       className={cls('card', dragging && 'is-dragging', type?.isEpic && 'card-epic')}
       onClick={() => onOpen(issue)}
       onKeyDown={(e) => e.key === 'Enter' && onOpen(issue)}
@@ -46,7 +61,23 @@ export const IssueCard = memo(function IssueCard({ board, issue, epic, onOpen, d
       aria-label={`${key} ${issue.title}`}
     >
       {issue.cover && hasField(board, 'cover') && <CoverImage src={issue.cover} className="card-cover" />}
-      <div className="card-title">{issue.title}</div>
+      {renaming ? (
+        // The card opens on click and Enter, and is deleted with Delete / Backspace: not while typing.
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <InlineText className="card-title-input" value={issue.title} onSave={(title) => updateIssue(issue, { title })} onClose={() => setRenaming?.(null)} multiline maxLength={500} />
+        </div>
+      ) : (
+        <div
+          className={cls('card-title', setRenaming && 'is-editable')}
+          onClick={(e) => {
+            if (!setRenaming) return;
+            e.stopPropagation();
+            setRenaming(issue.id);
+          }}
+        >
+          {issue.title}
+        </div>
+      )}
       {(epic || issue.labels.length > 0 || version) && (
         <div className="card-tags">
           {epic && (

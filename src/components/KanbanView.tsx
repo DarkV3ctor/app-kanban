@@ -3,7 +3,7 @@ import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-p
 import type { Issue, Priority } from '../types';
 import { useApp } from '../app-context';
 import { applyFilters, epicOf, isEpic, newIssueDraft } from '../lib/issues';
-import { PRIORITIES, cls, rankBetween } from '../lib/utils';
+import { PRIORITIES, cls, rankBetween, readPref, writePref } from '../lib/utils';
 import { fieldName, nobodyLabel, priorityLabel } from '../lib/fields';
 import { t } from '../i18n';
 import { newColumnId } from '../templates';
@@ -22,21 +22,6 @@ interface Lane {
   issues: Issue[];
 }
 
-function readPref<T extends string>(k: string, def: T): T {
-  try {
-    return (localStorage.getItem(k) as T) || def;
-  } catch {
-    return def;
-  }
-}
-function writePref(k: string, v: string) {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* ignore */
-  }
-}
-
 // Memoized: re-renders only when the board context changes, not on every BoardPage render.
 export const KanbanView = memo(function KanbanView() {
   const { user, store, run } = useApp();
@@ -44,6 +29,8 @@ export const KanbanView = memo(function KanbanView() {
   const [groupBy, setGroupBy] = useState<GroupBy>(() => readPref('kb-group-' + board.id, 'none'));
   const [showEpics, setShowEpics] = useState(() => readPref('kb-epics-' + board.id, 'show') === 'show');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  /** The issue whose title is being edited on its card. */
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   const visible = useMemo(() => {
     let list = applyFilters(board, issues, filters, user);
@@ -267,12 +254,24 @@ export const KanbanView = memo(function KanbanView() {
                                           }
                                         }}
                                       >
-                                        <IssueCard board={board} issue={i} epic={epicOf(board, byId, i)} onOpen={openIssue} dragging={ds.isDragging} />
-                                        {!ds.isDragging && (
+                                        <IssueCard
+                                          board={board}
+                                          issue={i}
+                                          epic={epicOf(board, byId, i)}
+                                          onOpen={openIssue}
+                                          dragging={ds.isDragging}
+                                          renaming={renaming === i.id}
+                                          setRenaming={perms.edit ? setRenaming : undefined}
+                                          updateIssue={updateIssue}
+                                        />
+                                        {!ds.isDragging && renaming !== i.id && (
                                           <ActionMenu
                                             buttonClass="card-menu"
                                             label={t('Actions for {key}', { key: `${board.key}-${i.number}` })}
-                                            actions={[{ label: t('Delete'), icon: 'trash', onClick: () => deleteIssue(i), danger: true, hidden: !canDelete(i) }]}
+                                            actions={[
+                                              { label: t('Rename'), icon: 'edit', onClick: () => setRenaming(i.id), hidden: !perms.edit },
+                                              { label: t('Delete'), icon: 'trash', onClick: () => deleteIssue(i), danger: true, hidden: !canDelete(i) },
+                                            ]}
                                           />
                                         )}
                                       </div>
