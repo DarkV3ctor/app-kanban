@@ -71,6 +71,8 @@ export const FIELD_NAME_KEYS: readonly FieldKey[] = [
   'dueDate',
 ];
 export const MAX_FIELD_NAME = 40;
+/** Longest project label of a board (keep in sync with validBoard() in firestore.rules). */
+export const MAX_PROJECT = 40;
 
 /**
  * An issue's cover: '' (none), an https link (loaded straight from its site) or an image uploaded
@@ -138,11 +140,12 @@ function normalizeFieldNames(v: unknown): FieldNames {
   return out;
 }
 
-/** Columns, types, labels, components, versions and field names (the part of a board a template or import provides). */
+/** Project, columns, types, labels, components, versions and field names (the part of a board a template or import provides). */
 export function normalizeBoardSetup(o: Raw) {
   const columns = list(o.columns).map(normalizeColumn);
   return {
     fieldNames: normalizeFieldNames(o.fieldNames),
+    project: str(o.project).trim().slice(0, MAX_PROJECT),
     template: str(o.template, 'blank'),
     icon: str(o.icon, '📋'),
     color: safeColor(o.color),
@@ -174,6 +177,7 @@ export function normalizeBoard(raw: unknown, id: string): Board {
     memberIds: strList(o.memberIds),
     memberInfo,
     issueCounter: int(o.issueCounter),
+    rank: num(o.rank, -time(o.createdAt)),
     createdAt: time(o.createdAt),
     updatedAt: time(o.updatedAt),
   };

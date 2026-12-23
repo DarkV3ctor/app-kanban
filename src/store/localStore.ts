@@ -166,6 +166,7 @@ export const localStore: Store = {
       memberIds: [user.ghId],
       memberInfo: { [user.ghId]: { login: user.login, name: user.name, avatarUrl: user.avatarUrl } },
       issueCounter: input.issues.reduce((m, i) => Math.max(m, i.number), 0),
+      rank: -now,
       createdAt: now,
       updatedAt: now,
     };

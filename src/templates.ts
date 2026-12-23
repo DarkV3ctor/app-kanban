@@ -169,6 +169,7 @@ const gameDev: BoardTemplate = {
           version('v-1-0', x.versions.release, 'unreleased', null, addDays(t, 210)),
         ],
         fieldNames: {},
+        project: '',
       },
       samples: x.samples,
     };
@@ -244,6 +245,7 @@ const home: BoardTemplate = {
         components: x.components,
         versions,
         fieldNames: {},
+        project: '',
       },
       samples: withMonthIds(x.samples, versions),
     };
@@ -283,6 +285,7 @@ const software: BoardTemplate = {
         components: x.components,
         versions: [version('v1', x.versions.v1, 'unreleased', t, addDays(t, 14)), version('v1-1', x.versions.v1_1, 'unreleased', addDays(t, 14), addDays(t, 28))],
         fieldNames: {},
+        project: '',
       },
       samples: x.samples,
     };
@@ -334,6 +337,7 @@ const media: BoardTemplate = {
         components: x.components,
         versions,
         fieldNames: {},
+        project: '',
       },
       samples: withMonthIds(x.samples, versions),
     };
@@ -365,6 +369,7 @@ const blank: BoardTemplate = {
         components: x.components,
         versions: [],
         fieldNames: {},
+        project: '',
       },
       samples: x.samples,
     };

@@ -1,6 +1,7 @@
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Board, ColumnCategory, MemberInfo } from '../types';
+import { MAX_PROJECT } from '../lib/normalize';
 import { cls, hashColor } from '../lib/utils';
 import { Icon } from './Icons';
 import { t } from '../i18n';
@@ -461,6 +462,20 @@ export function Select({
         </Popover>
       )}
     </div>
+  );
+}
+
+/** The project a board belongs to: Home, Work or any other typed name ('' = none). */
+export function ProjectSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Select
+      options={[t('Home'), t('Work')].map((x) => ({ value: x, label: x }))}
+      value={value}
+      onChange={(v) => onChange(((v as string | null) ?? '').slice(0, MAX_PROJECT))}
+      placeholder={t('None')}
+      allowCreate
+      clearable
+    />
   );
 }
 

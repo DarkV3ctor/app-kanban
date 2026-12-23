@@ -166,7 +166,7 @@ describe('boards', () => {
   test('a full import batch (board + 400 issues, as the client writes it) stays within the rules limits', async () => {
     const db = as(OWNER);
     const batch = writeBatch(db);
-    batch.set(doc(db, 'boards/big'), boardData({ members: { [OWNER]: 'owner' }, memberIds: [OWNER], issueCounter: 400 }));
+    batch.set(doc(db, 'boards/big'), boardData({ members: { [OWNER]: 'owner' }, memberIds: [OWNER], issueCounter: 400, project: 'Home', rank: -1 }));
     for (let n = 1; n <= 400; n++) batch.set(doc(db, `boards/big/issues/i${n}`), issueData({ number: n, createdBy: OWNER }));
     await assertSucceeds(batch.commit());
   });
@@ -281,6 +281,17 @@ describe('boards', () => {
     await assertFails(updateDoc(doc(db, 'boards/b1'), { fieldNames: { epicId: 7 } }));
     await assertFails(updateDoc(doc(db, 'boards/b1'), { fieldNames: 'Month' }));
     await assertFails(updateDoc(doc(as(EDITOR), 'boards/b1'), { fieldNames: { epicId: 'Goal' } }));
+  });
+
+  test('project label and list position: short text and a number; admins set them, editors cannot', async () => {
+    const db = as(BOARD_ADMIN);
+    await assertSucceeds(updateDoc(doc(db, 'boards/b1'), { project: 'Home', rank: -1500.5 }));
+    await assertSucceeds(updateDoc(doc(db, 'boards/b1'), { project: '' }));
+    await assertFails(updateDoc(doc(db, 'boards/b1'), { project: 'x'.repeat(41) }));
+    await assertFails(updateDoc(doc(db, 'boards/b1'), { project: 7 }));
+    await assertFails(updateDoc(doc(db, 'boards/b1'), { rank: 'first' }));
+    await assertFails(updateDoc(doc(as(EDITOR), 'boards/b1'), { project: 'Work' }));
+    await assertFails(updateDoc(doc(as(EDITOR), 'boards/b1'), { rank: 1 }));
   });
 
   test('only the owner deletes the board', async () => {

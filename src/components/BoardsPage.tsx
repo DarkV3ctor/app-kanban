@@ -6,8 +6,8 @@ import { navigate } from '../router';
 import { count, t } from '../i18n';
 import { TEMPLATES } from '../templates';
 import { buildSampleIssues, prepareImport } from '../lib/issues';
-import { roleName, sanitizeKey, suggestKey, cls } from '../lib/utils';
-import { Avatar, EmptyState, Field, Modal, Spinner } from './ui';
+import { permsFor, rankBetween, roleName, sanitizeKey, suggestKey, cls } from '../lib/utils';
+import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, ProjectSelect, Spinner } from './ui';
 import { Icon } from './Icons';
 
 export function BoardsPage() {
@@ -50,7 +50,16 @@ export function BoardsPage() {
     }, t('Board imported'));
   };
 
-  const sorted = boards ? [...boards].sort((a, b) => b.updatedAt - a.updatedAt) : null;
+  const sorted = boards ? [...boards].sort((a, b) => a.rank - b.rank) : null;
+
+  // The board being dragged and the one under it, whose place it takes when dropped.
+  const [drag, setDrag] = useState<{ id: string; over: string } | null>(null);
+  const move = (list: Board[], id: string, to: number) => {
+    if (to < 0 || list[to]?.id === id) return;
+    const rest = list.filter((b) => b.id !== id);
+    // shortcut: no renumbering, so dozens of moves into the same gap run out of precision; renumber as KanbanView does if that happens
+    run(store.updateBoard(id, { rank: rankBetween(rest[to - 1]?.rank, rest[to]?.rank) }));
+  };
 
   return (
     <div className="page">
@@ -109,30 +118,74 @@ export function BoardsPage() {
           )}
         </EmptyState>
       ) : (
-        <div className="board-grid">
-          {sorted.map((b) => (
-            <a key={b.id} className="board-card" href={`#/b/${b.id}`} style={{ ['--board-color' as string]: b.color }}>
-              <div className="board-card-top">
-                <span className="board-icon">{b.icon}</span>
-                <div className="board-card-title">
-                  <div className="board-name">{b.name}</div>
-                  <div className="muted small">
-                    {b.key} · {roleName(b.ownerId === user.ghId ? 'owner' : b.members[user.ghId])}
+        <div
+          className="board-grid"
+          onDragOver={(e) => {
+            if (!drag) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+          }}
+          onDrop={(e) => {
+            if (!drag) return;
+            e.preventDefault();
+            move(sorted, drag.id, sorted.findIndex((b) => b.id === drag.over));
+            setDrag(null);
+          }}
+          onDragEnd={() => setDrag(null)}
+        >
+          {sorted.map((b, i) => {
+            // The place is stored in the board, so only its admins can change it (see firestore.rules).
+            const canMove = permsFor(b, user.ghId).admin;
+            return (
+              <div
+                key={b.id}
+                className={cls('board-item', drag?.id === b.id && 'is-dragging', drag?.over === b.id && drag.id !== b.id && 'is-drop-target')}
+                onDragStart={(e) => {
+                  if (!canMove) return;
+                  // The whole card follows the pointer, also when the drag starts on an avatar.
+                  const r = e.currentTarget.getBoundingClientRect();
+                  e.dataTransfer.setDragImage(e.currentTarget, e.clientX - r.left, e.clientY - r.top);
+                  setDrag({ id: b.id, over: b.id });
+                }}
+                onDragEnter={() => drag && drag.over !== b.id && setDrag({ ...drag, over: b.id })}
+              >
+                <a className="board-card" href={`#/b/${b.id}`} style={{ ['--board-color' as string]: b.color }}>
+                  <div className="board-card-top">
+                    <span className="board-icon">{b.icon}</span>
+                    <div className="board-card-title">
+                      <div className="board-name">{b.name}</div>
+                      <div className="chips">
+                        <span className="muted small">
+                          {b.key} · {roleName(b.ownerId === user.ghId ? 'owner' : b.members[user.ghId])}
+                        </span>
+                        {b.project && <LabelChip text={b.project} />}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                  {b.description && <p className="board-desc">{b.description}</p>}
+                  <div className="board-card-foot">
+                    <div className="avatar-stack">
+                      {b.memberIds.slice(0, 5).map((id) => (
+                        <Avatar key={id} info={b.memberInfo[id]} size={24} />
+                      ))}
+                      {b.memberIds.length > 5 && <span className="avatar avatar-more">+{b.memberIds.length - 5}</span>}
+                    </div>
+                    {counts[b.id] !== undefined && <span className="muted small">{count(counts[b.id], 'issue')}</span>}
+                  </div>
+                </a>
+                {canMove && (
+                  <ActionMenu
+                    buttonClass="card-menu"
+                    label={t('Actions for {key}', { key: b.name })}
+                    actions={[
+                      { label: t('Move towards the start'), icon: 'arrowUp', onClick: () => move(sorted, b.id, i - 1), hidden: i === 0 },
+                      { label: t('Move towards the end'), icon: 'arrowDown', onClick: () => move(sorted, b.id, i + 1), hidden: i === sorted.length - 1 },
+                    ]}
+                  />
+                )}
               </div>
-              {b.description && <p className="board-desc">{b.description}</p>}
-              <div className="board-card-foot">
-                <div className="avatar-stack">
-                  {b.memberIds.slice(0, 5).map((id) => (
-                    <Avatar key={id} info={b.memberInfo[id]} size={24} />
-                  ))}
-                  {b.memberIds.length > 5 && <span className="avatar avatar-more">+{b.memberIds.length - 5}</span>}
-                </div>
-                {counts[b.id] !== undefined && <span className="muted small">{count(counts[b.id], 'issue')}</span>}
-              </div>
-            </a>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -149,6 +202,7 @@ function CreateBoardDialog({ onClose }: { onClose: () => void }) {
   const [key, setKey] = useState('');
   const [keyTouched, setKeyTouched] = useState(false);
   const [description, setDescription] = useState('');
+  const [project, setProject] = useState('');
   const [samples, setSamples] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -164,7 +218,7 @@ function CreateBoardDialog({ onClose }: { onClose: () => void }) {
     const built = template.build();
     const issues = samples ? buildSampleIssues(built.draft, built.samples, user) : [];
     const id = await run(
-      store.createBoard(user, { draft: built.draft, name: name.trim() || template.name, key: shownKey, description: description.trim(), issues }),
+      store.createBoard(user, { draft: { ...built.draft, project }, name: name.trim() || template.name, key: shownKey, description: description.trim(), issues }),
       t('Board created'),
     );
     setBusy(false);
@@ -216,6 +270,9 @@ function CreateBoardDialog({ onClose }: { onClose: () => void }) {
       </div>
       <Field label={t('Description')}>
         <textarea className="input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('What this board is about (optional)')} maxLength={5000} />
+      </Field>
+      <Field label={t('Project')} hint={t('A label on the board list, for example Home or Work')}>
+        <ProjectSelect value={project} onChange={setProject} />
       </Field>
       {template.build().samples.length > 0 && (
         <label className="check-row">

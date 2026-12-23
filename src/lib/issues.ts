@@ -357,12 +357,12 @@ export interface BoardExport {
  * assignments to the person importing, so assignments to yourself (`me`) are kept.
  */
 export function exportBoard(board: Board, issues: Issue[], me: string): BoardExport {
-  const { name, key, description, template, icon, color, columns, issueTypes, labels, components, versions, fieldNames } = board;
+  const { name, key, description, project, template, icon, color, columns, issueTypes, labels, components, versions, fieldNames } = board;
   return {
     format: 'kanban-board',
     version: 1,
     exportedAt: new Date().toISOString(),
-    board: { name, key, description, template, icon, color, columns, issueTypes, labels, components, versions, fieldNames },
+    board: { name, key, description, project, template, icon, color, columns, issueTypes, labels, components, versions, fieldNames },
     issues: issues.map((i) => ({ ...i, assigneeId: i.assigneeId === me ? me : null, reporterId: '', createdBy: '' })),
   };
 }

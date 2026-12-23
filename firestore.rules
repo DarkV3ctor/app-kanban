@@ -129,7 +129,11 @@ service cloud.firestore {
         && d.versions is list && d.versions.size() <= 500
         && d.issueCounter is int && d.issueCounter >= 0
         && d.createdAt is int && d.updatedAt is int
-        && (!('fieldNames' in d) || validFieldNames(d.fieldNames));
+        && (!('fieldNames' in d) || validFieldNames(d.fieldNames))
+        // Project label and place in the board list (older boards have neither). Keep the length in
+        // sync with MAX_PROJECT in src/lib/normalize.ts.
+        && (!('project' in d) || (d.project is string && d.project.size() <= 40))
+        && (!('rank' in d) || d.rank is number);
     }
 
     // Custom names of issue fields (optional; older boards have none). Keep the keys and the

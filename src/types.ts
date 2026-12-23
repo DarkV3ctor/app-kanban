@@ -81,6 +81,8 @@ export interface Board {
   name: string;
   key: string;
   description: string;
+  /** The project the board belongs to ("Home", "Work" or any typed text), or ''. */
+  project: string;
   template: string;
   icon: string;
   color: string;
@@ -95,6 +97,8 @@ export interface Board {
   versions: Version[];
   fieldNames: FieldNames;
   issueCounter: number;
+  /** Place in the board list, shared by its members (lowest first). Never moved: newest first. */
+  rank: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -169,7 +173,7 @@ export interface HistoryEntry {
   changes: HistoryChange[];
 }
 
-export type BoardDraft = Omit<Board, 'id' | 'ownerId' | 'members' | 'memberIds' | 'memberInfo' | 'issueCounter' | 'createdAt' | 'updatedAt'>;
+export type BoardDraft = Omit<Board, 'id' | 'ownerId' | 'members' | 'memberIds' | 'memberInfo' | 'issueCounter' | 'rank' | 'createdAt' | 'updatedAt'>;
 
 /** Board structure without name, key and description (what a template provides). */
 export type BoardSetup = Omit<BoardDraft, 'name' | 'key' | 'description'>;

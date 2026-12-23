@@ -1039,6 +1039,25 @@ textarea.input {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 16px;
 }
+/* A board and its ⋯ menu (.card-menu); the card can be dragged onto another one to take its place. */
+.board-item {
+  position: relative;
+  display: grid;
+}
+.board-item.is-dragging {
+  opacity: 0.4;
+}
+.board-item.is-drop-target .board-card {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.board-grid .board-item .card-menu {
+  top: 16px;
+  right: 14px;
+}
+.board-item .board-card-top {
+  padding-right: 24px;
+}
 .board-card {
   --board-color: #626f86;
   display: flex;
@@ -1647,6 +1666,8 @@ textarea.input {
 }
 .card-wrap:hover .card-menu,
 .card-wrap:focus-within .card-menu,
+.board-item:hover .card-menu,
+.board-item:focus-within .card-menu,
 .card-menu[aria-expanded='true'] {
   opacity: 1;
 }
