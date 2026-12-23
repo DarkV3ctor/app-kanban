@@ -8,7 +8,7 @@ import { TEMPLATES } from '../templates';
 import { buildSampleIssues, prepareImport } from '../lib/issues';
 import { permsFor, rankBetween, readPref, roleName, sanitizeKey, suggestKey, cls, writePref } from '../lib/utils';
 import { ProjectSelect } from './ProjectSelect';
-import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, Select, Spinner } from './ui';
+import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, Spinner } from './ui';
 import { Icon } from './Icons';
 
 export function BoardsPage() {
@@ -51,21 +51,22 @@ export function BoardsPage() {
     }, t('Board imported'));
   };
 
-  const [sort, setSort] = useState<string>(() => readPref('kb-boards-sort', 'manual'));
-  const byLabel = sort === 'label';
-  // By label: alphabetically, boards without one last; those with the same label keep their manual order.
-  const compareLabels = (a: Board, b: Board) => Number(!a.project) - Number(!b.project) || a.project.localeCompare(b.project);
-  const sorted = boards ? [...boards].sort((a, b) => (byLabel && compareLabels(a, b)) || a.rank - b.rank) : null;
-  /** The boards among which a board can be moved: all, or those with the same label while sorted by it. */
-  const peers = (b: Board) => (sorted ?? []).filter((x) => !byLabel || x.project === b.project);
+  const sorted = [...(boards ?? [])].sort((a, b) => a.rank - b.rank);
+
+  // Label filter: the labels in use ('' = boards without one, last); a remembered one that is gone shows all.
+  const labels = [...new Set(sorted.map((b) => b.project))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b));
+  const [filter, setFilter] = useState<string>(() => readPref('kb-boards-label', 'all'));
+  const filters = [{ id: 'all', name: t('All boards') }, ...labels.map((l) => ({ id: 'label:' + l, name: l || t('No label') }))];
+  const active = filters.some((f) => f.id === filter) ? filter : 'all';
+  const shown = sorted.filter((b) => active === 'all' || active === 'label:' + b.project);
 
   // The board being dragged and the one under it, whose place it takes when dropped.
   const [drag, setDrag] = useState<{ id: string; over: string } | null>(null);
-  const move = (b: Board, to: number) => {
-    if (to < 0 || peers(b)[to]?.id === b.id) return;
-    const rest = peers(b).filter((x) => x.id !== b.id);
+  const move = (id: string, to: number) => {
+    if (to < 0 || shown[to]?.id === id) return;
+    const rest = shown.filter((b) => b.id !== id);
     // shortcut: no renumbering, so dozens of moves into the same gap run out of precision; renumber as KanbanView does if that happens
-    run(store.updateBoard(b.id, { rank: rankBetween(rest[to - 1]?.rank, rest[to]?.rank) }));
+    run(store.updateBoard(id, { rank: rankBetween(rest[to - 1]?.rank, rest[to]?.rank) }));
   };
 
   return (
@@ -76,24 +77,6 @@ export function BoardsPage() {
           <p className="muted">{t('Your projects and the boards you have been given access to.')}</p>
         </div>
         <div className="page-actions">
-          {sorted && sorted.length > 1 && (
-            <>
-              <span className="inline-label">{t('Sort')}</span>
-              <Select
-                value={byLabel ? 'label' : 'manual'}
-                onChange={(v) => {
-                  setSort(v as string);
-                  writePref('kb-boards-sort', v as string);
-                }}
-                options={[
-                  { value: 'manual', label: t('Manual order') },
-                  { value: 'label', label: t('By label') },
-                ]}
-                triggerClass="filter-btn"
-                ariaLabel={t('Sort')}
-              />
-            </>
-          )}
           {canCreate && (
             <>
               <button className="btn btn-subtle" onClick={() => fileRef.current?.click()} title={t('Create a board from a JSON export file')}>
@@ -127,7 +110,25 @@ export function BoardsPage() {
         </div>
       )}
 
-      {!sorted ? (
+      {labels.length > 1 && (
+        <div className="filter-bar" role="group" aria-label={t('Filter by label')}>
+          {filters.map((f) => (
+            <button
+              key={f.id}
+              className={cls('filter-btn', active === f.id && 'is-active')}
+              aria-pressed={active === f.id}
+              onClick={() => {
+                setFilter(f.id);
+                writePref('kb-boards-label', f.id);
+              }}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!boards ? (
         <Spinner />
       ) : sorted.length === 0 ? (
         <EmptyState title={t('No boards yet')}>
@@ -153,15 +154,12 @@ export function BoardsPage() {
           onDrop={(e) => {
             if (!drag) return;
             e.preventDefault();
-            const b = sorted.find((x) => x.id === drag.id);
-            if (b) move(b, peers(b).findIndex((x) => x.id === drag.over));
+            move(drag.id, shown.findIndex((b) => b.id === drag.over));
             setDrag(null);
           }}
           onDragEnd={() => setDrag(null)}
         >
-          {sorted.map((b) => {
-            const group = peers(b);
-            const i = group.indexOf(b);
+          {shown.map((b, i) => {
             // The place is stored in the board, so only its admins can change it (see firestore.rules).
             const canMove = permsFor(b, user.ghId).admin;
             return (
@@ -175,12 +173,7 @@ export function BoardsPage() {
                   e.dataTransfer.setDragImage(e.currentTarget, e.clientX - r.left, e.clientY - r.top);
                   setDrag({ id: b.id, over: b.id });
                 }}
-                onDragEnter={() => {
-                  if (!drag) return;
-                  // Over a board it cannot be moved to, the dragged one stays where it is.
-                  const over = group.some((x) => x.id === drag.id) ? b.id : drag.id;
-                  if (over !== drag.over) setDrag({ ...drag, over });
-                }}
+                onDragEnter={() => drag && drag.over !== b.id && setDrag({ ...drag, over: b.id })}
               >
                 <a className="board-card" href={`#/b/${b.id}`} style={{ ['--board-color' as string]: b.color }}>
                   <div className="board-card-top">
@@ -211,8 +204,8 @@ export function BoardsPage() {
                     buttonClass="card-menu"
                     label={t('Actions for {key}', { key: b.name })}
                     actions={[
-                      { label: t('Move towards the start'), icon: 'arrowUp', onClick: () => move(b, i - 1), hidden: i === 0 },
-                      { label: t('Move towards the end'), icon: 'arrowDown', onClick: () => move(b, i + 1), hidden: i === group.length - 1 },
+                      { label: t('Move towards the start'), icon: 'arrowUp', onClick: () => move(b.id, i - 1), hidden: i === 0 },
+                      { label: t('Move towards the end'), icon: 'arrowDown', onClick: () => move(b.id, i + 1), hidden: i === shown.length - 1 },
                     ]}
                   />
                 )}
