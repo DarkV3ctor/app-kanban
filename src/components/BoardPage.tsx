@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import type { Board, Issue, IssueDraft } from '../types';
 import { useApp } from '../app-context';
 import { navigate, setQueryParam, type Route } from '../router';
@@ -8,7 +9,10 @@ import { boardViews, viewName, type ViewId } from '../templates';
 import { isTodo } from '../lib/todo';
 import { EMPTY_FILTERS, diffIssue, statusSideEffects, type Filters } from '../lib/issues';
 import { BoardContext, type BoardCtx } from './board-context';
-import { EmptyState, ErrorBoundary, ErrorPanel, Modal, Spinner } from './ui';
+import { useLayer } from '../lib/layers';
+import { isNarrow, useNarrow } from '../lib/screen';
+import { hasTelegramBack } from '../telegram';
+import { EmptyState, ErrorBoundary, ErrorPanel, Modal, SheetGrip, Spinner } from './ui';
 import { Icon } from './Icons';
 import { KanbanView } from './KanbanView';
 import { TodoNav, TodoView } from './TodoView';
@@ -20,7 +24,7 @@ import { SettingsView } from './SettingsView';
 import { MembersView } from './MembersView';
 import { IssueDialog } from './IssueDialog';
 import { CreateIssueDialog } from './CreateIssueDialog';
-import { SidebarResizer, isNarrow, useSidebarPrefs } from './SidebarResizer';
+import { SidebarResizer, useSidebarPrefs } from './SidebarResizer';
 
 const VIEWS: { id: ViewId; name: string; icon: string }[] = [
   { id: 'board', name: tk('Board'), icon: 'board' },
@@ -51,9 +55,11 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
   const [error, setError] = useState<string | null>(null);
   const [filters, setFiltersState] = useState<Filters>(() => loadFilters(boardId));
   const [creating, setCreating] = useState<Partial<IssueDraft> | null>(null);
-  // The menu is a drawer on narrow screens (sidebarOpen) and a column that can be hidden or
-  // resized on wide ones (sidebarHidden / sidebarWidth).
+  // The menu is a sheet at the bottom on phones (sidebarOpen) and a column that can be hidden or
+  // resized on wide screens (sidebarHidden / sidebarWidth).
+  const narrow = useNarrow();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useLayer(() => setSidebarOpen(false), sidebarOpen && narrow);
   const { width: sidebarWidth, setWidth: setSidebarWidth, hidden: sidebarHidden, setHidden: setSidebarHidden } = useSidebarPrefs();
   const layoutRef = useRef<HTMLDivElement>(null);
   const showMenuRef = useRef<HTMLButtonElement>(null);
@@ -187,6 +193,15 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
     target?.current?.focus();
   }, [sidebarOpen, sidebarHidden]);
 
+  const createIssue = useCallback(() => {
+    // To-do boards: the line that adds a task, when it is there.
+    const add = document.querySelector<HTMLInputElement>('.todo-add input');
+    if (add) return add.focus();
+    // On phones the board shows one column at a time: the issue goes there.
+    const status = document.querySelector<HTMLElement>('.column-tab.is-active')?.dataset.status;
+    setCreating(status ? { status } : {});
+  }, []);
+
   // Keyboard shortcuts: C — create issue, / — search, [ — show / hide the menu
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -196,10 +211,7 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
       if (e.key === 'c' || e.key === '\u0441' /* Cyrillic layout */) {
         if (perms.edit) {
           e.preventDefault();
-          // To-do boards: the line that adds a task, when it is there.
-          const add = document.querySelector<HTMLInputElement>('.todo-add input');
-          if (add) add.focus();
-          else setCreating({});
+          createIssue();
         }
       } else if (e.key === '/') {
         const s = document.querySelector<HTMLInputElement>('.filter-search input');
@@ -215,7 +227,7 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [perms.edit, setMenu, sidebarOpen, sidebarHidden]);
+  }, [perms.edit, createIssue, setMenu, sidebarOpen, sidebarHidden]);
 
   // A failed listener does not recover (e.g. after being removed from the board), so the
   // last known copy of the board must not stay on screen.
@@ -249,6 +261,17 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
   const label = (v: (typeof VIEWS)[number]) => viewName(board.template, v.id) ?? t(v.name);
   const todo = isTodo(board);
   const myRole = board.ownerId === user.ghId ? 'owner' : board.members[user.ghId];
+  const href = (v: ViewId) => `#/b/${board.id}${v === 'board' ? '' : '/' + v}`;
+  // Phones: the board's name goes into the top bar, and the main views into a bar at the bottom,
+  // in reach of the thumb; the rest is in the menu.
+  const topBar = narrow ? document.getElementById('topbar-board') : null;
+  const tabs = views.slice(0, 3);
+  const tab = (v: (typeof VIEWS)[number]) => (
+    <a key={v.id} href={href(v.id)} className={cls('board-tab', current.id === v.id && 'is-active')} aria-current={current.id === v.id ? 'page' : undefined}>
+      <Icon name={v.icon} size={22} />
+      <span>{label(v)}</span>
+    </a>
+  );
 
   return (
     <BoardContext.Provider value={ctx}>
@@ -258,6 +281,7 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
         style={{ ['--sidebar-w' as string]: `${sidebarWidth}px` }}
       >
         <aside className="sidebar" id="board-sidebar">
+          <SheetGrip onClose={() => setSidebarOpen(false)} />
           <div className="sidebar-project" style={{ ['--board-color' as string]: board.color }}>
             <span className="board-icon">{board.icon}</span>
             <div className="sidebar-project-text">
@@ -277,7 +301,7 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
             {views.filter((v) => !todo || v.id !== 'board').map((v) => (
               <a
                 key={v.id}
-                href={`#/b/${board.id}${v.id === 'board' ? '' : '/' + v.id}`}
+                href={href(v.id)}
                 className={cls('sidebar-link', current.id === v.id && 'is-active')}
                 onClick={() => setSidebarOpen(false)}
               >
@@ -328,7 +352,40 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
             <SettingsView />
           )}
         </main>
+        {narrow && (
+          <nav className="board-tabs" aria-label={t('Board menu')}>
+            {tabs.slice(0, 2).map(tab)}
+            {perms.edit && (
+              <button className="board-tab-add" onClick={createIssue} aria-label={t('Create issue')} title={t('Create issue')}>
+                <Icon name="plus" size={26} />
+              </button>
+            )}
+            {tabs.slice(2).map(tab)}
+            <button className={cls('board-tab', !tabs.includes(current) && 'is-active')} onClick={() => setSidebarOpen(true)} aria-controls="board-sidebar" aria-expanded={sidebarOpen}>
+              <Icon name={todo ? 'list' : 'menu'} size={22} />
+              <span>{todo ? t('Lists') : t('More')}</span>
+            </button>
+          </nav>
+        )}
       </div>
+      {topBar &&
+        createPortal(
+          <>
+            {!hasTelegramBack() && (
+              <a className="icon-btn topbar-back" href="#/" aria-label={t('Back to boards')} title={t('Back to boards')}>
+                <Icon name="chevronLeft" size={24} />
+              </a>
+            )}
+            <span className="board-icon" style={{ ['--board-color' as string]: board.color }}>
+              {board.icon}
+            </span>
+            <div className="topbar-title">
+              <h1>{board.name}</h1>
+              <div>{label(current)}</div>
+            </div>
+          </>,
+          topBar,
+        )}
       {openNumber &&
         issues &&
         (openedIssue ? (

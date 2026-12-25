@@ -15,14 +15,15 @@ A static web app for GitHub Pages: Kanban boards with Jira-like issues, GitHub s
 - **Board:** drag & drop (mouse, touch, keyboard), WIP limits, quick create inside a column, renaming right on the card (click the title, or the card's `⋯` menu → Rename), quick delete (the `⋯` menu → Delete, or `Delete` on a focused card; it asks first), swimlanes by assignee, epic or priority.
 - **Filters:** text search, assignees, type, priority, labels, components, version, epic, "My issues", "Updated this week".
 - **Issue list** with sorting and CSV export (opens in Excel).
-- **Calendar:** a month grid (or a list of the month's days, the default on phones) of what comes out on which day: release dates on movies, series & games boards, due dates on other boards. The board's filters apply; "+" on a day creates an issue for that date.
+- **Calendar:** a month grid (or a list of the month's days, the default on phones, where a tap on a day of the grid lists its issues) of what comes out on which day: release dates on movies, series & games boards, due dates on other boards. The board's filters apply; "+" on a day creates an issue for that date.
 - **Releases:** versions and milestones with dates, progress, release and archive.
 - **Progress charts** for a day, week, month or year (browse back through earlier periods): completed and created issues with the change against the previous period, median lead time, story points, the share of the board that is done, a created-vs-completed column chart, a burn-up chart, a GitHub-style activity heatmap for the year, breakdowns by type and assignee and the latest completed issues. Every chart has hover / keyboard tooltips and a table view.
 - **Field names per kind of board:** the issue fields are called the way the board's template suggests ("Milestone" and "Discipline" in game dev; "Who does it", "Room / area", "Month", "Goal", "Effort" at home; "Release" in software; "Format", "Genres", "Platform", "Franchise", "My rating", "Length" for movies and games), and admins can rename any of them in the board settings.
 - **Board settings:** columns and their categories, issue types (icon, color, description template, default checklist), field names, labels, components.
 - **Members and permissions:** add people by GitHub username and pick one of 5 roles.
 - **Board list:** drag a board onto another one to take its place (or use the card's `⋯` menu, also on touch screens), and give each board a label such as *Home*, *Work* or your own (when creating it or in the board settings; labels used on your other boards are suggested). Above the list, a search (name, key, description, label) and buttons that show only the boards with the chosen label. The order is stored in the boards, so it is the same on every device and for all members; only a board's admins can move it. New boards come first.
-- Board export/import as JSON, mobile layout.
+- **Phones:** a board has a bar at the bottom with its main views, "+" (creates in the column on screen) and the menu; the kanban shows one column at a time, with tabs and swiping between them; filters, menus and lists of values open as sheets from the bottom; the issue list becomes cards. A card is moved by a long press and drag, or with "Move to" in its ⋯ menu.
+- Board export/import as JSON.
 - **Appearance:** seven designs — *Classic* (Atlassian-like), *Apple* (SF Pro / Inter, frosted-glass bars and menus, iOS system colors), *Fluent* (Microsoft Fluent 2 as in Microsoft 365, built on the official Fluent UI tokens: Segoe UI, the brand-blue header, NavDrawer with the selection indicator, shadow-based elevation, stroke buttons, inputs with the focus underline, TabList tabs, tint badges), *Material* (Google's Material Design 3 / Material You with the baseline purple scheme: Roboto, tonal surfaces instead of lines, pill buttons and a pill-shaped navigation indicator, outlined text fields, filter chips, segmented buttons, 28 px dialogs, inverse snackbars), *Translucent* (frosted glass over a soft aurora backdrop: blurred translucent panels, pill buttons with a gradient glow; turns opaque when the system asks for reduced transparency), *Linux* (inspired by Kali Linux: a monospaced UI in JetBrains Mono, near-black navy with the Kali blue and terminal green, `$` prompts with a blinking cursor, `[ DONE ]` status tags, glowing focus) and *Brutalist* (neo-brutalism: thick black outlines and hard offset shadows, buttons and cards that lift on hover and press flat, a pink primary and a yellow top bar, column headers coloured by category, a cream dot-grid page, chunky Rubik with uppercase labels; off-white ink in dark mode) — each in light, dark or auto (follows the system) mode. Switch them from the top-bar button; the choice is remembered in the browser.
 - The board menu on the left can be resized (drag its edge) and hidden. It shows only the views a board's template needs: game dev and software boards have no calendar (they plan by milestones and releases), and the releases view is called after what it holds there ("Milestones" in game dev, "Months" at home, "Monthly plan" for movies and games). Blank boards show every view.
 - Keyboard shortcuts: `C` creates an issue, `/` focuses search, `[` hides or shows the board menu, `Delete` deletes the focused card (after asking).
@@ -146,6 +147,8 @@ The site can be opened inside Telegram as a bot's Mini App, with no server behin
 
 Telegram's built-in browser blocks the GitHub sign-in window, so the sign-in button opens GitHub in the normal browser. GitHub returns to the site, and its "Return to Telegram" button finishes the sign-in in the Mini App; the browser itself is not signed in (the steps are described in [`src/telegram.ts`](src/telegram.ts)). Telegram Web shows sites in a frame, which this app refuses (see [Security](#security)); use the mobile or desktop app.
 
+Inside Telegram the header's Back button closes what is open on top (a menu, a dialog, an issue) and then leads from a board to the list of boards; the header takes the colours of the chosen design, and swiping down does not close the app.
+
 ---
 
 ## Security
@@ -211,7 +214,8 @@ src/templates.ts              board templates (game dev, home, to-do list, softw
 src/store/                    storage: firebaseStore (cloud) and localStore (demo)
 src/lib/normalize.ts          coerces data read from the database into valid shapes
 src/lib/markdown.ts           safe Markdown rendering
-src/telegram.ts               running inside Telegram as a Mini App, sign-in through the browser
+src/telegram.ts               running inside Telegram as a Mini App: sign-in through the browser, Back button, colours
+src/styles*.css               the base (Classic), one file per design, and styles-phone.css for phones and touch screens
 src/components/               UI: board, issue dialog, list, releases, settings, members
 scripts/check-i18n.ts         translation coverage check
 tests/unit/                   unit tests (node:test)

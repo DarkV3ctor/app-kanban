@@ -749,15 +749,6 @@
 }
 
 /* --- Responsive and motion -------------------------------------------------------------------------- */
-@media (max-width: 760px) {
-  [data-design='translucent'] .sidebar {
-    background: var(--glass-strong);
-    box-shadow: var(--shadow-raised);
-  }
-  [data-design='translucent'] .modal {
-    border-radius: 20px 20px 0 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-design='translucent'] .popover,
   [data-design='translucent'] .modal {

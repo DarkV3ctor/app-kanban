@@ -1,17 +1,19 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
 import type { Issue, Priority } from '../types';
 import { useApp } from '../app-context';
 import { applyFilters, epicOf, isEpic, newIssueDraft } from '../lib/issues';
 import { PRIORITIES, cls, rankBetween, readPref, writePref } from '../lib/utils';
 import { fieldName, nobodyLabel, priorityLabel } from '../lib/fields';
+import { isTouch, useNarrow } from '../lib/screen';
+import { hapticTap } from '../telegram';
 import { t } from '../i18n';
 import { newColumnId } from '../templates';
 import { useBoard } from './board-context';
 import { FilterBar } from './FilterBar';
 import { IssueCard } from './IssueCard';
 import { Icon, PriorityIcon, TypeIcon } from './Icons';
-import { ActionMenu, Avatar, Select, memberOf } from './ui';
+import { ActionMenu, Avatar, NameDialog, Select, memberOf } from './ui';
 
 type GroupBy = 'none' | 'assignee' | 'epic' | 'priority';
 
@@ -29,6 +31,7 @@ export const KanbanView = memo(function KanbanView() {
   const [groupBy, setGroupBy] = useState<GroupBy>(() => readPref('kb-group-' + board.id, 'none'));
   const [showEpics, setShowEpics] = useState(() => readPref('kb-epics-' + board.id, 'show') === 'show');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const scroller = useRef<HTMLDivElement>(null);
   /** The issue whose title is being edited on its card. */
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -108,10 +111,10 @@ export const KanbanView = memo(function KanbanView() {
     updateIssue(issue, patch);
   };
 
-  const addColumn = async () => {
-    const name = prompt(t('New column name'));
-    if (!name?.trim()) return;
-    await updateBoard({ columns: [...board.columns, { id: newColumnId(), name: name.trim(), category: 'progress', wip: 0 }] });
+  const [newColumn, setNewColumn] = useState<string | null>(null);
+  const addColumn = (name: string) => {
+    setNewColumn(null);
+    updateBoard({ columns: [...board.columns, { id: newColumnId(), name, category: 'progress', wip: 0 }] });
   };
 
   const quickCreate = async (status: string, title: string, laneKey: string) => {
@@ -142,7 +145,7 @@ export const KanbanView = memo(function KanbanView() {
     <div className="kanban-view">
       <div className="view-head">
         <h1>{board.name}</h1>
-        <div className="view-actions">
+        <div className="view-actions view-create">
           {perms.edit && (
             <button className="btn btn-primary" onClick={() => newIssue()}>
               <Icon name="plus" size={16} /> {t('Create issue')}
@@ -183,8 +186,19 @@ export const KanbanView = memo(function KanbanView() {
           </>
         }
       />
-      <DragDropContext onDragEnd={onDragEnd}>
-        <div className="kanban-scroll">
+      <ColumnTabs scroller={scroller} counts={countByCol} />
+      <DragDropContext
+        onDragStart={() => {
+          hapticTap();
+          // Columns do not snap into place while a card is being dragged across them.
+          scroller.current?.classList.add('is-dragging-card');
+        }}
+        onDragEnd={(r) => {
+          scroller.current?.classList.remove('is-dragging-card');
+          onDragEnd(r);
+        }}
+      >
+        <div className="kanban-scroll" ref={scroller}>
           <div className="kanban" style={{ ['--cols' as string]: board.columns.length }}>
             <div className="kanban-header-row">
               {board.columns.map((c) => {
@@ -202,7 +216,7 @@ export const KanbanView = memo(function KanbanView() {
                 );
               })}
               {perms.admin && (
-                <button className="column-add" onClick={addColumn} title={t('Add column')}>
+                <button className="column-add" onClick={() => setNewColumn('')} title={t('Add column')} aria-label={t('Add column')}>
                   <Icon name="plus" size={16} />
                 </button>
               )}
@@ -270,6 +284,9 @@ export const KanbanView = memo(function KanbanView() {
                                             label={t('Actions for {key}', { key: `${board.key}-${i.number}` })}
                                             actions={[
                                               { label: t('Rename'), icon: 'edit', onClick: () => setRenaming(i.id), hidden: !perms.edit },
+                                              ...board.columns
+                                                .filter((x) => perms.edit && x.id !== c.id)
+                                                .map((x) => ({ label: x.name, icon: 'chevronRight', section: t('Move to'), onClick: () => updateIssue(i, { status: x.id }) })),
                                               { label: t('Delete'), icon: 'trash', onClick: () => deleteIssue(i), danger: true, hidden: !canDelete(i) },
                                             ]}
                                           />
@@ -296,9 +313,65 @@ export const KanbanView = memo(function KanbanView() {
           </div>
         </div>
       </DragDropContext>
+      {newColumn !== null && <NameDialog title={t('Add column')} name={newColumn} setName={setNewColumn} onSave={addColumn} onClose={() => setNewColumn(null)} />}
     </div>
   );
 });
+
+/** Phones show one column at a time: these jump to the others. Swiping the board moves the mark along. */
+function ColumnTabs({ scroller, counts }: { scroller: RefObject<HTMLDivElement | null>; counts: Map<string, number> }) {
+  const { board } = useBoard();
+  const narrow = useNarrow();
+  const [active, setActive] = useState(0);
+  const tabs = useRef<HTMLDivElement>(null);
+  const heads = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.column-head') ?? [])];
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (!narrow || !el) return;
+    const onScroll = () => {
+      // The column nearest to the left edge; at the very end, the last one.
+      const lefts = heads().map((h) => Math.abs(h.getBoundingClientRect().left - el.getBoundingClientRect().left - 16));
+      const atEnd = el.scrollLeft > 0 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+      setActive(atEnd ? lefts.length - 1 : lefts.indexOf(Math.min(...lefts)));
+    };
+    onScroll();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [narrow, scroller, board.columns.length]);
+
+  // Keeps the marked tab in view, without scrolling the page itself.
+  useEffect(() => {
+    const bar = tabs.current;
+    const tab = bar?.children[active] as HTMLElement | undefined;
+    if (bar && tab) bar.scrollTo({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
+  }, [active, narrow]);
+
+  if (!narrow || board.columns.length < 2) return null;
+  return (
+    <div className="column-tabs" ref={tabs} role="tablist" aria-label={t('Columns (statuses)')}>
+      {board.columns.map((c, i) => {
+        const n = counts.get(c.id) ?? 0;
+        return (
+          <button
+            key={c.id}
+            role="tab"
+            aria-selected={i === active}
+            data-status={c.id}
+            className={cls('column-tab', i === active && 'is-active', c.wip > 0 && n > c.wip && 'is-over')}
+            onClick={() => {
+              const el = scroller.current;
+              const head = heads()[i];
+              if (el && head) el.scrollBy({ left: head.getBoundingClientRect().left - el.getBoundingClientRect().left - 16, behavior: 'smooth' });
+            }}
+          >
+            {c.name} <span className="column-count">{n}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function QuickCreate({ onCreate }: { onCreate: (title: string) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
@@ -336,7 +409,8 @@ function QuickCreate({ onCreate }: { onCreate: (title: string) => Promise<boolea
         value={v}
         maxLength={500}
         disabled={busy}
-        placeholder={t('What needs to be done? (Enter — create, Esc — cancel)')}
+        placeholder={isTouch() ? t('What needs to be done?') : t('What needs to be done? (Enter — create, Esc — cancel)')}
+        enterKeyHint="done"
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {

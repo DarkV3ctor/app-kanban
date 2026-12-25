@@ -4,11 +4,12 @@ import { useApp } from '../app-context';
 import { fieldName, genericFieldName, hasField, pointsAreRating, priorityLabel } from '../lib/fields';
 import { t, tk } from '../i18n';
 import { applyFilters, epicOf, sortIssues, type SortKey } from '../lib/issues';
+import { useNarrow } from '../lib/screen';
 import { downloadFile, dueState, formatDate, isDone, timeAgo, cls } from '../lib/utils';
 import { useBoard } from './board-context';
 import { FilterBar } from './FilterBar';
 import { Icon, PriorityIcon, TypeIcon } from './Icons';
-import { Avatar, EmptyState, memberOf } from './ui';
+import { Avatar, EmptyState, Select, memberOf } from './ui';
 import { StatusBadge } from './IssueFields';
 import { CoverImage } from './Cover';
 
@@ -17,9 +18,9 @@ const COLS: { key: SortKey; label: string; field?: FieldKey; className?: string 
   { key: 'type', label: tk('Type'), field: 'type', className: 'col-type' },
   { key: 'key', label: tk('Key'), className: 'col-key' },
   { key: 'title', label: tk('Summary'), className: 'col-title' },
-  { key: 'status', label: tk('Status') },
-  { key: 'assignee', label: tk('Assignee'), field: 'assigneeId' },
-  { key: 'priority', label: tk('Priority'), field: 'priority' },
+  { key: 'status', label: tk('Status'), className: 'col-status' },
+  { key: 'assignee', label: tk('Assignee'), field: 'assigneeId', className: 'col-assignee' },
+  { key: 'priority', label: tk('Priority'), field: 'priority', className: 'col-priority' },
   { key: 'version', label: tk('Version'), field: 'fixVersionId' },
   { key: 'build', label: tk('Build'), field: 'build' },
   { key: 'release', label: tk('Release date'), field: 'releaseDate' },
@@ -57,6 +58,7 @@ const CSV_HEAD = [
 export const ListView = memo(function ListView() {
   const { user } = useApp();
   const { board, issues, byId, filters, openIssue, newIssue, perms } = useBoard();
+  const narrow = useNarrow();
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'key', dir: -1 });
 
   const rows = useMemo(() => sortIssues(board, applyFilters(board, issues, filters, user), sort.key, sort.dir), [board, issues, filters, user, sort]);
@@ -105,7 +107,7 @@ export const ListView = memo(function ListView() {
     <div className="list-view">
       <div className="view-head">
         <h1>{t('Issue list')}</h1>
-        <div className="view-actions">
+        <div className="view-actions view-create">
           <button className="btn btn-subtle" onClick={exportCsv} title={t('Download the filtered list as CSV (Excel)')}>
             <Icon name="download" size={16} /> CSV
           </button>
@@ -118,9 +120,23 @@ export const ListView = memo(function ListView() {
       </div>
       <FilterBar showHideDone />
       <div className="muted small list-summary">
-        {pointsAreRating(board)
-          ? t('Showing {shown} of {total}', { shown: rows.length, total: issues.length })
-          : t('Showing {shown} of {total} · story points: {points}', { shown: rows.length, total: issues.length, points })}
+        <span>
+          {pointsAreRating(board)
+            ? t('Showing {shown} of {total}', { shown: rows.length, total: issues.length })
+            : t('Showing {shown} of {total} · story points: {points}', { shown: rows.length, total: issues.length, points })}
+        </span>
+        {/* On phones the table is a list of cards, without the headers that sort it. */}
+        {narrow && (
+          <span className="list-sort">
+            <Select options={cols.map((c) => ({ value: c.key, label: colLabel(board, c) }))} value={sort.key} onChange={(v) => v && setSort({ key: v as SortKey, dir: 1 })} triggerClass="filter-btn" ariaLabel={t('Sort by')} />
+            <button className="filter-btn" onClick={() => setSort((s) => ({ ...s, dir: s.dir === 1 ? -1 : 1 }))} aria-label={t('Reverse the order')} title={t('Reverse the order')}>
+              <Icon name={sort.dir === 1 ? 'arrowUp' : 'arrowDown'} size={16} />
+            </button>
+            <button className="filter-btn" onClick={exportCsv} title={t('Download the filtered list as CSV (Excel)')}>
+              CSV
+            </button>
+          </span>
+        )}
       </div>
       {rows.length === 0 ? (
         <EmptyState icon="search" title={t('No issues found')}>
@@ -164,16 +180,16 @@ export const ListView = memo(function ListView() {
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td className="col-status">
                       <StatusBadge board={board} status={i.status} />
                     </td>
-                    <td>
+                    <td className="col-assignee">
                       <span className="cell-person">
                         <Avatar info={a} size={20} />
                         <span>{a ? a.name : <span className="muted">—</span>}</span>
                       </span>
                     </td>
-                    <td>
+                    <td className="col-priority">
                       <span className="cell-person">
                         <PriorityIcon priority={i.priority} name={priorityLabel(board, i.priority)} />
                       </span>
@@ -182,7 +198,7 @@ export const ListView = memo(function ListView() {
                     {withBuild && <td>{i.build || <span className="muted">—</span>}</td>}
                     {withRelease && <td>{i.releaseDate ? formatDate(i.releaseDate) : <span className="muted">—</span>}</td>}
                     <td className="col-num">{i.storyPoints ?? ''}</td>
-                    <td className={cls(due && `due-${due}`)}>{formatDate(i.dueDate)}</td>
+                    <td className={cls('col-due', due && `due-${due}`)}>{formatDate(i.dueDate)}</td>
                     <td className="muted small">{timeAgo(i.updatedAt)}</td>
                   </tr>
                 );

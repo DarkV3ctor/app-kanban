@@ -595,11 +595,6 @@
 }
 
 /* --- Responsive and motion ------------------------------------------------------- */
-@media (max-width: 760px) {
-  [data-design='apple'] .modal {
-    border-radius: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-design='apple'] .popover,
   [data-design='apple'] .modal {

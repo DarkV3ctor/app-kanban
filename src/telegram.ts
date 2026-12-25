@@ -14,13 +14,19 @@ import { isSealedCode, openCode, sealCode, signInState } from './lib/telegram-lo
  *   4. the Mini App opens with it and Firebase exchanges it for the sign-in.
  */
 
+type ReceiveEvent = (type: string, data?: unknown) => void;
+
 declare global {
   interface Window {
     TelegramWebviewProxy?: { postEvent(type: string, data: string): void };
+    // How the Telegram apps call back; which of the three depends on the platform.
+    Telegram?: { WebView: { receiveEvent: ReceiveEvent } };
+    TelegramGameProxy?: { receiveEvent: ReceiveEvent };
+    TelegramGameProxy_receiveEvent?: ReceiveEvent;
   }
 }
 
-/** Set for the lifetime of the Mini App: a reload no longer has Telegram's launch parameters. */
+/** Telegram's version; set for the lifetime of the Mini App: a reload no longer has its launch parameters. */
 export const TELEGRAM_KEY = 'kb-telegram';
 const PENDING_KEY = 'kb-tg-login';
 /** GitHub's codes live for 10 minutes; a little more for signing in there. */
@@ -33,6 +39,8 @@ interface PendingSignIn {
 }
 
 let active = false;
+/** The version of the Mini App protocol: 6.1 is the first with the Back button. */
+let version = 0;
 let sealedCode: string | null = null;
 
 function postEvent(type: string, data: unknown = '') {
@@ -47,13 +55,16 @@ export function initTelegram() {
   const at = hash.indexOf('?');
   const launch = new URLSearchParams(hash.slice(at + 1));
   const url = new URL(location.href);
+  let launchVersion = launch.get('tgWebAppVersion');
   try {
-    if (launch.has('tgWebAppVersion')) sessionStorage.setItem(TELEGRAM_KEY, '1');
-    active = launch.has('tgWebAppVersion') || sessionStorage.getItem(TELEGRAM_KEY) === '1';
+    if (launchVersion) sessionStorage.setItem(TELEGRAM_KEY, launchVersion);
+    else launchVersion = sessionStorage.getItem(TELEGRAM_KEY);
   } catch {
-    active = launch.has('tgWebAppVersion');
+    /* storage unavailable: after a reload this is a normal page */
   }
-  if (!active) return;
+  if (!launchVersion) return;
+  active = true;
+  version = parseFloat(launchVersion) || 0;
 
   const start =
     url.searchParams.get('tgWebAppStartParam') ?? launch.get('tgWebAppStartParam') ?? new URLSearchParams(launch.get('tgWebAppData') ?? '').get('start_param') ?? '';
@@ -65,6 +76,69 @@ export function initTelegram() {
   }
   postEvent('web_app_ready');
   postEvent('web_app_expand');
+  window.Telegram = { WebView: { receiveEvent } };
+  window.TelegramGameProxy = { receiveEvent };
+  window.TelegramGameProxy_receiveEvent = receiveEvent;
+  postEvent('web_app_request_safe_area');
+  postEvent('web_app_request_content_safe_area');
+  // Otherwise dragging a card or scrolling a dialog down would pull the whole app closed.
+  postEvent('web_app_setup_swipe_behavior', { allow_vertical_swipe: false });
+}
+
+// ---- The Mini App as a phone app ---------------------------------------------
+
+let onBack: (() => void) | null = null;
+
+function receiveEvent(type: string, data?: unknown) {
+  if (type === 'back_button_pressed') onBack?.();
+  // Parts of the page under the notch, the home bar or Telegram's own buttons (see styles-phone.css).
+  else if (type === 'safe_area_changed') setInsets('--tg-safe', data);
+  else if (type === 'content_safe_area_changed') setInsets('--tg-content-safe', data);
+}
+
+function setInsets(name: string, data: unknown) {
+  const insets = data as Partial<Record<'top' | 'bottom', number>> | undefined;
+  for (const side of ['top', 'bottom'] as const) document.documentElement.style.setProperty(`${name}-${side}`, `${Number(insets?.[side]) || 0}px`);
+}
+
+/** Whether Telegram shows the Back button in its header, so the page needs none of its own. */
+export function hasTelegramBack(): boolean {
+  return active && version >= 6.1;
+}
+
+/** Shows Telegram's Back button (on Android also the system one) while there is somewhere to go back to. */
+export function setTelegramBack(handler: (() => void) | null) {
+  if (!active) return;
+  if (!!handler !== !!onBack) postEvent('web_app_setup_back_button', { is_visible: !!handler });
+  onBack = handler;
+}
+
+/** Paints Telegram's header and the area around the page in the colours of the current design. */
+export function syncTelegramColors() {
+  if (!active) return;
+  const page = getComputedStyle(document.body).backgroundColor;
+  const bar = document.querySelector('.topbar');
+  postEvent('web_app_set_header_color', { color: hex(page, bar && getComputedStyle(bar).backgroundColor) });
+  postEvent('web_app_set_background_color', { color: hex(page) });
+  postEvent('web_app_set_bottom_bar_color', { color: hex(page) });
+}
+
+/** The colours laid over each other, as the #rrggbb that Telegram takes. */
+function hex(...colors: (string | null)[]): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const c = canvas.getContext('2d')!;
+  for (const color of colors) {
+    if (!color) continue;
+    c.fillStyle = color;
+    c.fillRect(0, 0, 1, 1);
+  }
+  return '#' + [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+/** A light tap, when a card is picked up. */
+export function hapticTap() {
+  if (active) postEvent('web_app_trigger_haptic_feedback', { type: 'impact', impact_style: 'light' });
 }
 
 /** Whether GitHub sign-in has to go through the normal browser. */

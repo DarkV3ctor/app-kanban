@@ -694,22 +694,6 @@
 }
 
 /* --- Responsive and motion -------------------------------------------------------------------------- */
-@media (max-width: 760px) {
-  /* The navigation becomes a modal drawer; dialogs go full screen. */
-  [data-design='material'] .sidebar {
-    background: var(--surface-low);
-    border-radius: 0 16px 16px 0;
-  }
-  [data-design='material'] .modal {
-    border-radius: 0;
-  }
-  [data-design='material'] .modal-head {
-    padding: 12px 8px 8px 16px;
-  }
-  [data-design='material'] .modal-foot {
-    padding: 12px 16px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-design='material'] .popover,
   [data-design='material'] .modal {

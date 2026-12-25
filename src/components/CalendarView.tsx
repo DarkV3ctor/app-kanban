@@ -6,6 +6,7 @@ import { applyFilters } from '../lib/issues';
 import { fieldName, hasField } from '../lib/fields';
 import { cls, isDone, monthName, toISODate, todayISO } from '../lib/utils';
 import { useBoard } from './board-context';
+import { useNarrow } from '../lib/screen';
 import { FilterBar } from './FilterBar';
 import { Icon, TypeIcon } from './Icons';
 import { StatusBadge } from './IssueFields';
@@ -132,6 +133,10 @@ export const CalendarView = memo(function CalendarView() {
   const daysInMonth = new Date(year, mon, 0).getDate();
   const cells = Array.from({ length: Math.ceil((offset + daysInMonth) / 7) * 7 }, (_, i) => toISODate(new Date(year, mon - 1, 1 - offset + i)));
   const monthDays = cells.filter((d) => d.startsWith(month) && byDay.has(d));
+  // Phones: the cells only fit marks, so a day is tapped to see its issues below the month.
+  const narrow = useNarrow();
+  const [picked, setPicked] = useState(today);
+  const pickedDay = picked.startsWith(month) ? picked : `${month}-01`;
   const create = (day: string) => newIssue(field === 'releaseDate' ? { releaseDate: day } : { dueDate: day });
 
   return (
@@ -191,11 +196,25 @@ export const CalendarView = memo(function CalendarView() {
                 key={day}
                 role="group"
                 aria-label={capitalize(fmtDay.format(d))}
-                className={cls('cal-day', !day.startsWith(month) && 'is-outside', day === today && 'is-today', (d.getDay() === 0 || d.getDay() === 6) && 'is-weekend')}
+                className={cls('cal-day', narrow && day === pickedDay && 'is-picked', !day.startsWith(month) && 'is-outside', day === today && 'is-today', (d.getDay() === 0 || d.getDay() === 6) && 'is-weekend')}
               >
                 <div className="cal-day-head">
-                  <span className="cal-day-num">{d.getDate()}</span>
-                  {perms.edit && (
+                  {narrow ? (
+                    <button
+                      type="button"
+                      className="cal-day-num"
+                      aria-pressed={day === pickedDay}
+                      onClick={() => {
+                        setPicked(day);
+                        setMonth(day.slice(0, 7));
+                      }}
+                    >
+                      {d.getDate()}
+                    </button>
+                  ) : (
+                    <span className="cal-day-num">{d.getDate()}</span>
+                  )}
+                  {perms.edit && !narrow && (
                     <button type="button" className="cal-add" onClick={() => create(day)} aria-label={t('Create an issue for {date}', { date: fmtDay.format(d) })} title={t('Create an issue for {date}', { date: fmtDay.format(d) })}>
                       <Icon name="plus" size={14} />
                     </button>
@@ -207,6 +226,23 @@ export const CalendarView = memo(function CalendarView() {
               </div>
             );
           })}
+          {narrow && (
+            <section className="cal-list-day cal-picked">
+              <h3 className="cal-list-date">
+                {capitalize(fmtDay.format(dateOf(pickedDay)))}
+                {pickedDay === today && <span className="cal-today-tag">{t('Today')}</span>}
+                {perms.edit && (
+                  <button type="button" className="btn btn-subtle" onClick={() => create(pickedDay)}>
+                    <Icon name="plus" size={16} /> {t('Issue')}
+                  </button>
+                )}
+              </h3>
+              {(byDay.get(pickedDay) ?? []).map((i) => (
+                <CalendarRow key={i.id} board={board} issue={i} onOpen={openIssue} />
+              ))}
+              {!byDay.has(pickedDay) && <div className="muted small">{t('No issues on this day')}</div>}
+            </section>
+          )}
         </div>
       ) : monthDays.length === 0 ? (
         <div className="cal-empty muted">{field === 'releaseDate' ? t('Nothing comes out this month.') : t('Nothing is due this month.')}</div>

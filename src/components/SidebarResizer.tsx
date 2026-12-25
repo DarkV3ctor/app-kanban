@@ -3,8 +3,8 @@ import { t } from '../i18n';
 
 /*
  * The board menu on wide screens: a column whose width can be dragged and which can be hidden.
- * Both choices are kept in this browser for every board. On narrow screens (see isNarrow) the
- * menu is a drawer instead, and neither applies.
+ * Both choices are kept in this browser for every board. On narrow screens (see lib/screen.ts) the
+ * menu is a sheet at the bottom instead, and neither applies.
  */
 
 export const SIDEBAR_WIDTH = { min: 180, initial: 240, max: 420 } as const;
@@ -13,9 +13,6 @@ const HIDDEN_KEY = 'kb-sidebar-hidden';
 /** Dragging the edge this far past the minimum width hides the menu. */
 const HIDE_SLACK = 72;
 const KEY_STEP = 16;
-
-/** Keep in sync with the drawer breakpoint in styles.css. */
-export const isNarrow = () => matchMedia('(max-width: 760px)').matches;
 
 const clampWidth = (w: number) => Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, w)));
 

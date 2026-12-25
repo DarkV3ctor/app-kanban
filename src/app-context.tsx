@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { AppUser } from './types';
 import type { Store } from './store';
 import { t } from './i18n';
-import { useEscapeToClose } from './components/ui';
+import { useLayer } from './lib/layers';
 
 export interface ToastItem {
   id: number;
@@ -107,7 +107,7 @@ export function AppProvider({ store, user, children }: { store: Store; user: App
  * inside a dialog is shown on top of that dialog. Escape answers "Cancel".
  */
 function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose: (ok: boolean) => void }) {
-  useEscapeToClose(() => onClose(false));
+  useLayer(() => onClose(false));
   return createPortal(
     <div className="modal-backdrop confirm-backdrop" onMouseDown={() => onClose(false)}>
       <div className="modal modal-sm" role="alertdialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>

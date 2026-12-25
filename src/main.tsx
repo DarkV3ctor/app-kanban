@@ -8,10 +8,12 @@ import './styles-material.css';
 import './styles-linux.css';
 import './styles-translucent.css';
 import './styles-brutalist.css';
+import './styles-phone.css';
 import { initStore } from './store';
 import { Root } from './App';
 import { Spinner } from './components/ui';
 import { loadBoardPage } from './board-loader';
+import { trackKeyboard } from './lib/screen';
 import { TelegramReturnPage } from './components/TelegramReturnPage';
 import { forwardToGitHub, initTelegram, returnedFromGitHub } from './telegram';
 
@@ -30,6 +32,7 @@ if (window.top !== window.self) {
   );
 } else {
   initTelegram();
+  trackKeyboard();
   // Shown while the storage (Firebase) loads, instead of a blank page.
   root.render(<Spinner label={t('Loading…')} />);
   // Two short stops of a sign-in started in Telegram need no storage; everything else starts the app.

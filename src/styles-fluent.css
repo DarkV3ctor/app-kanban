@@ -988,14 +988,6 @@
 }
 
 /* --- Responsive and motion ---------------------------------------------------------------------------------- */
-@media (max-width: 760px) {
-  [data-design='fluent'] .sidebar {
-    box-shadow: var(--shadow64);
-  }
-  [data-design='fluent'] .modal {
-    border-radius: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-design='fluent'] .popover,
   [data-design='fluent'] .modal,

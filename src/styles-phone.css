@@ -1,0 +1,1035 @@
+/*
+ * Phones (up to 760px wide; keep in sync with src/lib/screen.ts) and touch screens, for every design.
+ * Loaded after the designs. ":root" in front of a selector gives it the weight of the designs' own
+ * "[data-design='…']" rules, so the layout here wins over them; colours, fonts and shadows stay theirs.
+ */
+
+:root {
+  /* Parts of the screen under the notch and the home bar; Telegram reports its own (src/telegram.ts). */
+  --safe-top: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-top, 0px) + var(--tg-content-safe-top, 0px)));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px), var(--tg-content-safe-bottom, 0px));
+  --sheet-radius: 16px;
+}
+[data-design='fluent'],
+[data-design='linux'] {
+  --sheet-radius: 12px;
+}
+[data-design='brutalist'] {
+  --sheet-radius: 0px;
+}
+.app {
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+
+/* ==========================================================================
+   Touch screens of any size
+   ========================================================================== */
+@media (hover: none) {
+  /* iPhones zoom the page in when a field with smaller text gets the focus. */
+  :root :is(input:not([type='checkbox'], [type='radio']), textarea, select):not(.issue-title) {
+    font-size: 16px;
+  }
+  button,
+  a,
+  label,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  /* A long press picks a card up instead of selecting its text. */
+  .card,
+  .todo-row,
+  .board-tabs {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .card:active,
+  .todo-row:active,
+  .board-card:active,
+  .menu-item:active,
+  .board-tab:active {
+    opacity: 0.7;
+  }
+}
+
+/* ==========================================================================
+   Phones
+   ========================================================================== */
+@media (max-width: 760px) {
+  .app {
+    height: 100dvh;
+    overscroll-behavior: none;
+  }
+
+  /* ---- Top bar: on a board, its name with the way back ---- */
+  :root .topbar {
+    height: 52px;
+    gap: 4px;
+    padding: 0 8px 0 12px;
+  }
+  .topnav {
+    display: none;
+  }
+  .topbar:has(.topbar-board:not(:empty)) .brand {
+    display: none;
+  }
+  .topbar-board:not(:empty) {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .topbar-board:not(:empty) + .topnav + .topbar-spacer {
+    display: none;
+  }
+  .topbar-back {
+    margin: 0 -4px 0 -8px;
+    color: inherit;
+  }
+  .topbar-board .board-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+  .topbar-title {
+    min-width: 0;
+    line-height: 1.25;
+  }
+  .topbar-title > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-title h1 {
+    margin: 0;
+    line-height: 1.25;
+    font-size: 16px;
+    font-weight: 600;
+    text-shadow: none !important; /* Brutalist's hard shadow is for large headings. */
+  }
+  .topbar-title div {
+    font-size: 12px;
+    opacity: 0.75;
+  }
+  .user-lang {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .demo-banner {
+    font-size: 12px;
+  }
+  .demo-banner svg {
+    flex: none;
+  }
+
+  /* ---- Bottom bar of a board: the main views, "+" and the menu ---- */
+  .board-layout {
+    flex-direction: column;
+  }
+  .board-tabs {
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    padding: 0 4px var(--safe-bottom);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .board-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--text-subtle);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    text-decoration: none !important;
+    cursor: pointer;
+  }
+  .board-tab span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .board-tab.is-active {
+    color: var(--link);
+  }
+  .board-tab-add {
+    flex: none;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin: 0 8px;
+    border: 0;
+    border-radius: min(var(--sheet-radius), 14px);
+    background: var(--primary);
+    color: var(--text-inverse);
+    cursor: pointer;
+  }
+  [data-design='brutalist'] .board-tab-add {
+    border: 2px solid var(--border);
+  }
+  /* The keyboard is open: the bar would only take the little space that is left. */
+  :root[data-keyboard] .board-tabs {
+    display: none;
+  }
+
+  /* ---- Sheets that slide up from the bottom: menus, lists of values, small dialogs, the board menu ---- */
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  .sheet-grip {
+    display: block;
+    flex: none;
+    position: relative;
+    width: 100%;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    touch-action: none;
+    cursor: grab;
+  }
+  .sheet-grip::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    left: calc(50% - 20px);
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text) 25%, transparent);
+  }
+  .sheet-backdrop {
+    position: fixed;
+    inset: var(--visible-top, 0) 0 auto;
+    height: var(--visible-height, 100dvh);
+    z-index: 500;
+    display: flex;
+    align-items: flex-end;
+    background: var(--backdrop);
+    animation: fade-in 0.12s ease-out;
+  }
+  :root .popover {
+    position: static;
+    width: 100%;
+    max-height: 80%;
+    padding-bottom: var(--safe-bottom);
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    animation: sheet-in 0.2s ease-out;
+    overscroll-behavior: contain;
+  }
+  /* The handle, the search and "OK" stay; the list scrolls between them. */
+  .popover:has(> .popover-search, > .sheet-done) {
+    overflow: hidden;
+  }
+  .popover:has(> .popover-search, > .sheet-done) > .menu {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  :root .popover-search {
+    flex: none;
+    padding: 0 16px 10px;
+  }
+  :root .popover-search input {
+    height: 44px;
+  }
+  .sheet-done {
+    display: grid;
+    flex: none;
+    padding: 10px 16px 12px;
+    border-top: 1px solid var(--border);
+  }
+  :root .menu-item {
+    min-height: 48px;
+    gap: 12px;
+    padding: 8px 20px;
+    font-size: 16px;
+  }
+  .menu-item .checkbox {
+    width: 20px;
+    height: 20px;
+  }
+  .menu-section {
+    padding: 12px 20px 4px;
+    font-size: 13px;
+  }
+  .menu-empty {
+    padding: 16px 20px;
+  }
+  .appearance {
+    padding: 0 16px 16px;
+  }
+  .appearance .seg button {
+    height: 40px;
+  }
+  .user-card {
+    padding: 0 16px 14px;
+  }
+
+  /* The board menu. */
+  :root .sidebar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 60;
+    width: auto;
+    max-height: 85dvh;
+    padding: 0 12px calc(16px + var(--safe-bottom));
+    border: 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    background: var(--overlay);
+    box-shadow: var(--shadow-raised);
+    transform: translateY(100%);
+    transition:
+      transform 0.22s ease-out,
+      visibility 0.22s;
+    visibility: hidden;
+    overscroll-behavior: contain;
+  }
+  :root .sidebar-open .sidebar {
+    transform: none;
+    visibility: visible;
+  }
+  .sidebar .sheet-grip {
+    margin-bottom: -8px;
+  }
+  .sidebar-resizer,
+  .sidebar-foot,
+  .sidebar-hide {
+    display: none;
+  }
+  .sidebar-open .sidebar-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--backdrop);
+  }
+  :root .sidebar-link {
+    min-height: 46px;
+    font-size: 16px;
+  }
+  .todo-nav-menu {
+    width: 40px;
+    height: 40px;
+  }
+  .todo-nav-item:has(.todo-nav-menu) .sidebar-link {
+    padding-right: 48px;
+  }
+
+  /* ---- Dialogs: small ones are sheets, large ones take the whole screen ---- */
+  :root .modal-backdrop {
+    inset: var(--visible-top, 0) 0 auto;
+    height: var(--visible-height, 100dvh);
+    padding: 0;
+    align-items: stretch;
+    overflow: hidden;
+  }
+  :root .modal {
+    max-width: none;
+    max-height: none;
+    padding-top: var(--safe-top);
+    border-radius: 0;
+  }
+  :root .modal-sm {
+    align-self: flex-end;
+    max-height: 90%;
+    padding-top: 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    animation: sheet-in 0.2s ease-out;
+  }
+  :root .modal-body {
+    padding: 8px 16px 16px;
+    overscroll-behavior: contain;
+  }
+  :root .modal:not(:has(.modal-foot)) .modal-body {
+    padding-bottom: calc(24px + var(--safe-bottom));
+  }
+  :root .modal-head {
+    gap: 8px;
+    padding: 8px 8px 8px 16px;
+    border-radius: 0;
+  }
+  .modal-sm .sheet-grip + .modal-head {
+    padding-top: 0;
+  }
+  /* Nothing else closes it but the handle, the backdrop and the buttons below. */
+  .modal-sm .modal-head-actions {
+    display: none;
+  }
+  .confirm-backdrop .modal-head {
+    padding-top: 20px;
+  }
+  :root .modal-foot {
+    flex-wrap: wrap;
+    padding: 10px 16px calc(12px + var(--safe-bottom));
+    border-top: 1px solid var(--border);
+  }
+  :root .modal-foot .btn {
+    flex: 1;
+    height: 46px;
+    font-size: 16px;
+  }
+  .footer-check {
+    flex-basis: 100%;
+  }
+  :root[data-keyboard] .footer-check {
+    display: none;
+  }
+  :root[data-keyboard] .modal-foot {
+    padding-bottom: 10px;
+  }
+
+  /* ---- Controls: room for a finger ---- */
+  :root .btn {
+    height: 40px;
+  }
+  :root .btn-sm {
+    height: 36px;
+    padding: 0 12px;
+  }
+  :root .btn-lg {
+    height: 48px;
+  }
+  :root .btn-link {
+    height: 36px;
+  }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  :root .input,
+  :root .select-trigger {
+    min-height: 44px;
+  }
+  :root .input-compact {
+    min-height: 40px;
+  }
+  .seg button,
+  .lang-switch button {
+    height: 36px;
+    min-width: 44px;
+  }
+  .md-tabs button,
+  .md-tools button {
+    height: 40px;
+    min-width: 38px;
+  }
+  .md-toolbar {
+    gap: 0 8px;
+  }
+  .emoji-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .color-btn {
+    width: 38px;
+    height: 38px;
+    margin: 3px;
+  }
+  .check-row {
+    min-height: 40px;
+  }
+  .chip-x {
+    position: relative;
+  }
+  .chip-x::after,
+  .filter-search .icon-btn::after,
+  .card-menu::after,
+  .todo-check::before {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+  .filter-search .icon-btn {
+    position: relative;
+  }
+  .form-grid,
+  .create-with-cover {
+    grid-template-columns: 1fr;
+  }
+
+  /* ---- Page of a board ---- */
+  .breadcrumbs {
+    display: none;
+  }
+  .board-main {
+    padding: 10px 16px 0;
+    overscroll-behavior: contain;
+  }
+  /* The view's name is in the top bar and "Create" in the bottom one; the list has its own CSV button. */
+  .view-head {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .view-head > h1,
+  .view-create {
+    display: none;
+  }
+  .view-head > .view-actions,
+  .view-head > .seg {
+    flex: 1;
+  }
+  .view-head > .seg button {
+    flex: 1;
+    justify-content: center;
+  }
+  .view-head:not(:has(> :not(h1, .view-create))) {
+    display: none;
+  }
+  .panel {
+    padding: 14px;
+  }
+
+  /* ---- Filters ---- */
+  .filter-bar {
+    flex-wrap: nowrap;
+    margin-bottom: 10px;
+  }
+  .filter-search {
+    flex: 1;
+    width: auto;
+    height: 44px;
+  }
+  :root .filter-btn {
+    height: 44px;
+    min-height: 0;
+  }
+  .filter-open {
+    flex: none;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .filter-open .filter-count {
+    margin-left: 0;
+  }
+  .page .filter-bar {
+    flex-wrap: wrap;
+  }
+  .page .filter-search {
+    flex-basis: 100%;
+  }
+  .filter-sheet .field-label {
+    margin: 14px 0 6px;
+  }
+  .filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  :root .filter-chips .filter-btn {
+    height: 38px;
+    max-width: 100%;
+  }
+  .filter-extra {
+    flex-wrap: wrap;
+    margin: 18px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ---- Kanban: one column at a time ---- */
+  .column-tabs {
+    position: relative;
+    flex: none;
+    display: flex;
+    gap: 6px;
+    margin: 0 -16px 8px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .column-tab {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--bg-hover);
+    color: var(--text-subtle);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .column-tab.is-active {
+    background: var(--bg-selected);
+    color: var(--link);
+  }
+  .column-tab.is-over .column-count {
+    color: var(--danger-text);
+    font-weight: 700;
+  }
+  .kanban {
+    --col-w: min(calc(100vw - 56px), 420px);
+  }
+  .kanban-scroll {
+    margin: 0 -16px;
+    padding: 0 16px 16px;
+    scroll-padding-left: 16px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .kanban-scroll.is-dragging-card {
+    scroll-snap-type: none;
+  }
+  .column-head,
+  .column {
+    flex-grow: 0;
+    max-width: none;
+  }
+  .column-head {
+    scroll-snap-align: start;
+  }
+  .kanban-header-row + .lane:not(:has(.lane-head)) .column {
+    min-height: calc(100dvh - 330px);
+  }
+  .card-title {
+    font-size: 15px;
+  }
+  /* The ⋯ is always there: quiet, and beside the text rather than over it. On a cover it keeps its frame. */
+  :root .card-menu {
+    width: 32px;
+    height: 32px;
+  }
+  :root :is(.card-wrap:not(:has(.card-cover)), .board-item) .card-menu {
+    --cd-bg: transparent;
+    --cd-line: transparent;
+    --cd-shadow: none;
+    --cd-fg: var(--text-subtle);
+  }
+  .card > .card-title:first-child {
+    padding-right: 30px;
+  }
+  .card-wrap .card-menu {
+    top: 5px;
+    right: 6px;
+  }
+  .quick-create-btn {
+    min-height: 44px;
+  }
+
+  /* ---- Issue list: cards instead of a wide table ---- */
+  .list-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .list-sort {
+    display: flex;
+    gap: 6px;
+    flex: none;
+  }
+  :root .list-sort .filter-btn {
+    height: 38px;
+    min-height: 0;
+    max-width: 130px;
+  }
+  :root .table-wrap {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+    margin-bottom: 16px;
+  }
+  .issue-table,
+  .issue-table tbody {
+    display: grid;
+    gap: 8px;
+  }
+  .issue-table thead,
+  .issue-table td:not(.col-type, .col-key, .col-title, .col-status, .col-assignee, .col-priority, .col-due) {
+    display: none;
+  }
+  .issue-table tbody tr {
+    display: grid;
+    grid-template:
+      'type key priority status' auto
+      'title title title title' auto
+      'who who due due' auto / auto auto 1fr auto;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 12px;
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-card);
+  }
+  :root .issue-table td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .issue-table .col-type {
+    grid-area: type;
+  }
+  .issue-table .col-key {
+    grid-area: key;
+    font-size: 13px;
+  }
+  .issue-table .col-priority {
+    grid-area: priority;
+  }
+  .issue-table .col-status {
+    grid-area: status;
+  }
+  .issue-table .col-title {
+    grid-area: title;
+    font-size: 15px;
+  }
+  .issue-table .col-assignee {
+    grid-area: who;
+    font-size: 13px;
+  }
+  .issue-table .col-due {
+    grid-area: due;
+    justify-self: end;
+    font-size: 13px;
+  }
+
+  /* ---- Releases ---- */
+  .release-row {
+    grid-template:
+      'open name status menu' auto
+      '. progress progress menu' auto
+      '. dates dates menu' auto / 16px minmax(0, 1fr) auto 40px;
+    gap: 6px 10px;
+    padding: 12px 6px 12px 12px;
+  }
+  .release-row > svg {
+    grid-area: open;
+  }
+  .release-name {
+    grid-area: name;
+  }
+  .release-progress {
+    display: flex;
+    grid-area: progress;
+  }
+  .release-dates {
+    display: block;
+    grid-area: dates;
+  }
+  .release-row > :last-child {
+    grid-area: menu;
+  }
+  .release-issues {
+    padding-left: 12px;
+  }
+  .issue-row {
+    min-height: 44px;
+  }
+
+  /* ---- Members ---- */
+  .member-row {
+    display: grid;
+    grid-template: 'avatar name actions' auto 'avatar role role' auto / 36px minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+  }
+  .member-row:last-child {
+    border-bottom: 0;
+  }
+  .member-row > .avatar {
+    grid-area: avatar;
+    align-self: start;
+  }
+  .member-main {
+    grid-area: name;
+  }
+  .member-row > .select,
+  .member-row > .role-badge {
+    grid-area: role;
+    justify-self: start;
+  }
+  .member-actions {
+    grid-area: actions;
+  }
+  .perm-table {
+    font-size: 11px;
+  }
+  .perm-table th,
+  .perm-table td {
+    padding: 6px 4px;
+  }
+  .inline-form {
+    flex-wrap: wrap;
+  }
+
+  /* ---- Settings ---- */
+  .settings-row {
+    grid-template:
+      'name name name remove' auto
+      'category wip move move' auto / minmax(0, 1fr) 72px 40px 40px;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-row-head,
+  .settings-row-count {
+    display: none;
+  }
+  .settings-row > .row-move {
+    grid-area: move;
+  }
+  .settings-row > input:not(.input-num) {
+    grid-area: name;
+  }
+  .settings-row > .select {
+    grid-area: category;
+  }
+  .settings-row > .input-num {
+    grid-area: wip;
+  }
+  .settings-row > .icon-btn {
+    grid-area: remove;
+    justify-self: end;
+  }
+  .row-move .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .field-names-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 40px;
+  }
+  .field-names-row.settings-row-head {
+    display: none;
+  }
+  .type-row {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 4px 0;
+  }
+
+  /* ---- Calendar ---- */
+  .cal-toolbar {
+    gap: 4px;
+  }
+  .cal-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  /* "Today" is shown once there is somewhere to go back from. */
+  .cal-toolbar .btn:disabled {
+    display: none;
+  }
+  .cal-field {
+    margin-left: 0;
+    width: 100%;
+  }
+  .cal-weekday {
+    padding: 4px 2px;
+    text-align: center;
+    font-size: 11px;
+  }
+  /* A day is one button: its number stretches over the marks. */
+  .cal-day {
+    position: relative;
+    min-height: 54px;
+    padding: 2px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+  }
+  .cal-day-head {
+    width: 100%;
+    justify-content: center;
+  }
+  button.cal-day-num {
+    border: 0;
+    background: none;
+    font-size: 14px;
+  }
+  button.cal-day-num::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .cal-day.is-picked {
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+  .cal-item,
+  .cal-item.has-cover {
+    width: auto;
+    min-height: 0;
+    padding: 1px;
+    border-left: 0;
+    background: none;
+  }
+  .cal-item .cover-thumb {
+    width: 14px;
+    height: 20px;
+  }
+  .cal-item:nth-of-type(n + 4),
+  .cal-item-title {
+    display: none;
+  }
+  .cal-picked {
+    grid-column: 1 / -1;
+    padding: 12px;
+    background: var(--surface);
+  }
+  .cal-list-date {
+    min-height: 40px;
+  }
+  .cal-list-date .btn {
+    margin-left: auto;
+  }
+  .cal-row {
+    min-height: 48px;
+  }
+
+  /* ---- To-do lists ---- */
+  .todo-view .view-head h1 {
+    display: block;
+  }
+  .todo-view .view-head {
+    align-items: flex-start;
+  }
+  .todo-view .filter-search {
+    flex: 1 0 100%;
+  }
+  .todo-add {
+    min-height: 48px;
+  }
+  .todo-check {
+    position: relative;
+    width: 24px;
+    height: 24px;
+  }
+  .todo-row {
+    min-height: 56px;
+    font-size: 15px;
+  }
+
+  /* ---- An issue: the text first, then the fields, then the comments ---- */
+  .issue-grid {
+    gap: 0;
+  }
+  .issue-side {
+    display: contents;
+  }
+  :root .issue-title {
+    margin-top: 0;
+    font-size: 20px;
+  }
+  .issue-main > .issue-title,
+  .issue-status-row,
+  .todo-toggles {
+    order: -3;
+    margin-bottom: 12px;
+  }
+  .issue-side > .cover-editor {
+    order: -2;
+    margin-bottom: 16px;
+  }
+  :root .cover-editor .btn-sm {
+    flex: 1;
+    padding: 0 8px;
+  }
+  .issue-section {
+    margin-bottom: 20px;
+  }
+  .issue-section:last-child {
+    order: 2;
+  }
+  .details {
+    order: 1;
+    margin-bottom: 20px;
+  }
+  .detail-row {
+    grid-template-columns: 104px minmax(0, 1fr);
+    padding: 2px 8px 2px 12px;
+  }
+  .issue-dates {
+    order: 3;
+  }
+  .checklist-item {
+    min-height: 44px;
+  }
+  .checklist-item input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+  .comment-placeholder {
+    min-height: 44px;
+  }
+
+  /* ---- List of boards ---- */
+  .page {
+    padding: 16px 16px calc(32px + var(--safe-bottom));
+  }
+  .page-head {
+    margin-bottom: 12px;
+  }
+  .page-head p {
+    display: none;
+  }
+  .page-actions {
+    width: 100%;
+  }
+  :root .page-actions .btn {
+    height: 44px;
+  }
+  .page-actions .btn-primary {
+    flex: 1;
+  }
+  .board-grid {
+    gap: 12px;
+  }
+  .board-card {
+    min-height: 0;
+    padding: 14px;
+  }
+  .board-item .board-card-top {
+    padding-right: 40px;
+  }
+  .template-grid {
+    grid-template-columns: 1fr;
+  }
+  .template-card {
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    gap: 0 8px;
+  }
+  .template-icon {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  :root :is(.popover, .modal-sm) {
+    animation: none;
+  }
+}

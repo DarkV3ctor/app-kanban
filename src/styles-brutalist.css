@@ -708,10 +708,9 @@
 
 /* --- Responsive and motion ------------------------------------------------------------------------------------ */
 @media (max-width: 760px) {
-  /* Dialogs fill the screen on phones: no frame around them. */
+  /* Dialogs reach the edges of the screen on phones: no frame around them. */
   [data-design='brutalist'] .modal {
     border: 0;
-    border-radius: 0;
     box-shadow: none;
   }
 }

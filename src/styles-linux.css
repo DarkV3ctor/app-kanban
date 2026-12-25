@@ -593,15 +593,6 @@
 }
 
 /* --- Responsive and motion ------------------------------------------------------------------------------------ */
-@media (max-width: 760px) {
-  [data-design='linux'] .sidebar {
-    background: var(--bg-sunken);
-  }
-  [data-design='linux'] .modal,
-  [data-design='linux'] .modal-head {
-    border-radius: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-design='linux'] h1::after {
     animation: none;

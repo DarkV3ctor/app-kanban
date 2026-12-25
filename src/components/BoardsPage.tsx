@@ -7,6 +7,7 @@ import { count, t } from '../i18n';
 import { TEMPLATES } from '../templates';
 import { buildSampleIssues, prepareImport } from '../lib/issues';
 import { permsFor, rankBetween, readPref, roleName, sanitizeKey, suggestKey, cls, writePref } from '../lib/utils';
+import { isTouch } from '../lib/screen';
 import { isTodo } from '../lib/todo';
 import { ProjectSelect } from './ProjectSelect';
 import { ActionMenu, Avatar, EmptyState, Field, LabelChip, Modal, SearchBox, Spinner } from './ui';
@@ -292,7 +293,8 @@ function CreateBoardDialog({ onClose }: { onClose: () => void }) {
       <TemplatePreview templateId={tpl} />
       <div className="form-grid">
         <Field label={t('Name')}>
-          <input className="input" autoFocus value={name} placeholder={template.name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          {/* Not on touch screens: the keyboard would hide the templates above. */}
+          <input className="input" autoFocus={!isTouch()} value={name} placeholder={template.name} onChange={(e) => setName(e.target.value)} maxLength={80} />
         </Field>
         <Field label={t('Key')} hint={t('Issues will be numbered {key}-1, {key}-2…', { key: shownKey })}>
           <input

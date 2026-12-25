@@ -1,6 +1,8 @@
-import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Board, ColumnCategory, MemberInfo } from '../types';
+import { useLayer } from '../lib/layers';
+import { isTouch, useNarrow } from '../lib/screen';
 import { cls, hashColor } from '../lib/utils';
 import { Icon } from './Icons';
 import { t } from '../i18n';
@@ -131,30 +133,49 @@ export function LabelChip({ text, onRemove }: { text: string; onRemove?: () => v
 // Modal
 // ---------------------------------------------------------------------------
 
-// Open dialogs, innermost last: Escape closes only the innermost one, not every dialog at once.
-const escapeLayers: { close: () => void }[] = [];
-
-function onEscapeKey(e: KeyboardEvent) {
-  // An open popover (select, menu) handles Escape itself.
-  if (e.key !== 'Escape' || document.querySelector('.popover')) return;
-  escapeLayers[escapeLayers.length - 1]?.close();
-}
-
-/** Lets Escape call `close` while this dialog is the innermost open one. */
-export function useEscapeToClose(close: () => void) {
-  const latest = useRef(close);
-  useEffect(() => {
-    latest.current = close;
-  });
-  useEffect(() => {
-    const layer = { close: () => latest.current() };
-    escapeLayers.push(layer);
-    if (escapeLayers.length === 1) window.addEventListener('keydown', onEscapeKey);
-    return () => {
-      escapeLayers.splice(escapeLayers.indexOf(layer), 1);
-      if (!escapeLayers.length) window.removeEventListener('keydown', onEscapeKey);
-    };
-  }, []);
+/**
+ * The handle of a sheet that slides up from the bottom on phones (dialogs, menus): pull it down or
+ * tap it to close. Hidden on wide screens.
+ */
+export function SheetGrip({ onClose }: { onClose: () => void }) {
+  const from = useRef<number | null>(null);
+  // The click that follows a pull is part of it, not a tap.
+  const pulled = useRef(false);
+  const move = (e: React.PointerEvent<HTMLElement>) => {
+    const sheet = e.currentTarget.parentElement!;
+    const y = from.current === null ? 0 : Math.max(0, e.clientY - from.current);
+    sheet.style.translate = y ? `0 ${y}px` : '';
+    if (y > 5) pulled.current = true;
+    return y;
+  };
+  return (
+    <button
+      type="button"
+      className="sheet-grip"
+      aria-label={t('Close')}
+      tabIndex={-1}
+      onPointerDown={(e) => {
+        from.current = e.clientY;
+        pulled.current = false;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => from.current !== null && move(e)}
+      onPointerUp={(e) => {
+        const y = move(e);
+        from.current = null;
+        e.currentTarget.parentElement!.style.translate = '';
+        if (y > 60) onClose();
+      }}
+      onPointerCancel={(e) => {
+        from.current = null;
+        move(e);
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!pulled.current) onClose();
+      }}
+    />
+  );
 }
 
 export function Modal({
@@ -175,7 +196,7 @@ export function Modal({
   headerExtra?: ReactNode;
 }) {
   const downOnBackdrop = useRef(false);
-  useEscapeToClose(onClose);
+  useLayer(onClose);
   return createPortal(
     <div
       className="modal-backdrop"
@@ -186,6 +207,7 @@ export function Modal({
       }}
     >
       <div className={cls('modal', `modal-${size}`, className)} role="dialog" aria-modal="true">
+        {size === 'sm' && <SheetGrip onClose={onClose} />}
         {(title || headerExtra) && (
           <div className="modal-head">
             {typeof title === 'string' ? <h2>{title}</h2> : title}
@@ -206,7 +228,7 @@ export function Modal({
 }
 
 // ---------------------------------------------------------------------------
-// Popover (positioned relative to an anchor, rendered into body)
+// Popover (positioned relative to an anchor, rendered into body; on phones a sheet at the bottom)
 // ---------------------------------------------------------------------------
 
 export function Popover({
@@ -224,9 +246,11 @@ export function Popover({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; maxH: number } | null>(null);
+  const sheet = useNarrow();
+  useLayer(onClose);
 
   useLayoutEffect(() => {
-    if (!anchor) return;
+    if (!anchor || sheet) return;
     const place = () => {
       const r = anchor.getBoundingClientRect();
       const el = ref.current;
@@ -254,12 +278,13 @@ export function Popover({
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [anchor, width, align]);
+  }, [anchor, width, align, sheet]);
 
   useEffect(() => {
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (ref.current?.contains(t) || anchor?.contains(t)) return;
+      // The sheet has a backdrop to tap; closing already on press would let the tap through to the page.
+      if (sheet || ref.current?.contains(t) || anchor?.contains(t)) return;
       onClose();
     };
     const key = (e: KeyboardEvent) => {
@@ -274,8 +299,20 @@ export function Popover({
       document.removeEventListener('mousedown', down);
       document.removeEventListener('keydown', key, true);
     };
-  }, [anchor, onClose]);
+  }, [anchor, onClose, sheet]);
 
+  if (sheet) {
+    return createPortal(
+      // Clicks must not reach the card or row the menu belongs to (React passes them on through portals).
+      <div className="sheet-backdrop" onClick={(e) => (e.stopPropagation(), e.target === e.currentTarget && onClose())}>
+        <div ref={ref} className="popover">
+          <SheetGrip onClose={onClose} />
+          {children}
+        </div>
+      </div>,
+      document.body,
+    );
+  }
   return createPortal(
     <div
       ref={ref}
@@ -421,7 +458,7 @@ export function Select({
             <div className="popover-search">
               <input
                 // Not on touch screens, where the keyboard would cover the list.
-                autoFocus={matchMedia('(hover: hover)').matches}
+                autoFocus={!isTouch()}
                 value={q}
                 placeholder={allowCreate ? t('Find or create…') : t('Search…')}
                 onChange={(e) => {
@@ -453,7 +490,7 @@ export function Select({
                   type="button"
                   role="option"
                   aria-selected={isSel}
-                  className={cls('menu-item', isSel && 'is-selected', i === active && showSearch && 'is-active', o.clear && 'menu-item-muted')}
+                  className={cls('menu-item', isSel && 'is-selected', i === active && showSearch && !isTouch() && 'is-active', o.clear && 'menu-item-muted')}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o)}
                 >
@@ -468,6 +505,14 @@ export function Select({
             })}
           </div>
           {allowCreate && !q.trim() && <div className="menu-empty small">{t('To add your own, type its name above')}</div>}
+          {/* Picking one of several does not close the list; on phones there is no page around it to tap. */}
+          {multi && (
+            <div className="sheet-done">
+              <button type="button" className="btn btn-primary" onClick={close}>
+                {t('OK')}
+              </button>
+            </div>
+          )}
         </Popover>
       )}
     </div>
@@ -485,6 +530,8 @@ export interface MenuAction {
   danger?: boolean;
   disabled?: boolean;
   hidden?: boolean;
+  /** A heading above this action and the ones after it that name the same section. */
+  section?: string;
 }
 
 export function ActionMenu({ actions, label = t('Actions'), icon = 'more', align = 'end', buttonClass = 'icon-btn' }: { actions: MenuAction[]; label?: string; icon?: string; align?: 'start' | 'end'; buttonClass?: string }) {
@@ -508,23 +555,25 @@ export function ActionMenu({ actions, label = t('Actions'), icon = 'more', align
       {open && (
         <Popover anchor={btn.current} onClose={() => setOpen(false)} width={220} align={align}>
           <div className="menu">
-            {visible.map((a) => (
-              <button
-                key={a.label}
-                className={cls('menu-item', a.danger && 'menu-item-danger')}
-                disabled={a.disabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  // The item is about to unmount: hand focus back to the button first, so a confirmation
-                  // the action opens returns focus there instead of to the top of the page.
-                  btn.current?.focus({ preventScroll: true });
-                  a.onClick();
-                }}
-              >
-                {a.icon && <Icon name={a.icon} size={16} />}
-                <span className="menu-label">{a.label}</span>
-              </button>
+            {visible.map((a, i) => (
+              <Fragment key={i}>
+                {a.section !== visible[i - 1]?.section && (a.section ? <div className="menu-section">{a.section}</div> : <hr />)}
+                <button
+                  className={cls('menu-item', a.danger && 'menu-item-danger')}
+                  disabled={a.disabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpen(false);
+                    // The item is about to unmount: hand focus back to the button first, so a confirmation
+                    // the action opens returns focus there instead of to the top of the page.
+                    btn.current?.focus({ preventScroll: true });
+                    a.onClick();
+                  }}
+                >
+                  {a.icon && <Icon name={a.icon} size={16} />}
+                  <span className="menu-label">{a.label}</span>
+                </button>
+              </Fragment>
             ))}
           </div>
         </Popover>
@@ -656,6 +705,35 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     </label>
   );
 }
+
+/** A small dialog that asks for a name. `children`: more fields below it. */
+export function NameDialog({ title, name, setName, error, onSave, onClose, children }: { title: string; name: string; setName: (v: string) => void; error?: string; onSave: (name: string) => void; onClose: () => void; children?: ReactNode }) {
+  const ok = !!name.trim() && !error;
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      size="sm"
+      footer={
+        <>
+          <button className="btn btn-subtle" onClick={onClose}>
+            {t('Cancel')}
+          </button>
+          <button className="btn btn-primary" disabled={!ok} onClick={() => onSave(name.trim())}>
+            {t('Save')}
+          </button>
+        </>
+      }
+    >
+      <Field label={t('Name')} hint={error}>
+        <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok && onSave(name.trim())} maxLength={MAX_NAME} />
+      </Field>
+      {children}
+    </Modal>
+  );
+}
+
+export const MAX_NAME = 60;
 
 export function ProgressBar({ done, progress, total }: { done: number; progress: number; total: number }) {
   if (!total) return <div className="progress"><div className="progress-empty" /></div>;

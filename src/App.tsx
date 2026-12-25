@@ -3,7 +3,11 @@ import type { AppUser } from './types';
 import type { Store } from './store';
 import { AppProvider, useApp } from './app-context';
 import { navigate, useRoute } from './router';
+import { useAppearance, useIsDark } from './appearance';
 import { config, isDemo } from './config';
+import { closeTopLayer, useHasLayers } from './lib/layers';
+import { useNarrow } from './lib/screen';
+import { setTelegramBack, syncTelegramColors } from './telegram';
 import { t } from './i18n';
 import { AppLogo, Icon, GitHubMark } from './components/Icons';
 import { Avatar, ErrorBoundary, Popover, Spinner } from './components/ui';
@@ -19,6 +23,9 @@ const BoardPage = lazy(() => loadBoardPage().then((m) => ({ default: m.BoardPage
 export function Root({ store }: { store: Store }) {
   const [user, setUser] = useState<AppUser | null | undefined>(undefined);
   useEffect(() => store.onAuth(setUser), [store]);
+  const { design } = useAppearance();
+  const dark = useIsDark();
+  useEffect(syncTelegramColors, [design, dark, user]);
 
   if (user === undefined) return <Spinner label={t('Loading…')} />;
   if (!user) return <LoginPage store={store} />;
@@ -32,6 +39,9 @@ export function Root({ store }: { store: Store }) {
 function Shell() {
   const route = useRoute();
   const { segments } = route;
+  // Telegram's Back button: closes what is open on top, then goes from a board to the list of boards.
+  const canGoBack = useHasLayers() || segments.length > 0;
+  useEffect(() => setTelegramBack(canGoBack ? () => closeTopLayer() || navigate('/') : null), [canGoBack]);
   let content;
   if (segments[0] === 'b' && segments[1]) {
     content = <BoardPage key={segments[1]} boardId={segments[1]} view={segments[2] ?? 'board'} route={route} />;
@@ -64,6 +74,7 @@ function TopBar() {
   const [menu, setMenu] = useState(false);
   const [admin, setAdmin] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
+  const narrow = useNarrow();
   const isAppAdmin = !isDemo && config.appAdmins.includes(user.ghId);
 
   return (
@@ -72,13 +83,15 @@ function TopBar() {
         <AppLogo size={24} />
         <span>Kanban</span>
       </a>
+      {/* Phones: the open board (BoardPage puts it here) in place of the app's name. */}
+      <div id="topbar-board" className="topbar-board" />
       <nav className="topnav">
         <a href="#/" onClick={(e) => (e.preventDefault(), navigate('/'))}>
           {t('Boards')}
         </a>
       </nav>
       <div className="topbar-spacer" />
-      <LangSwitch />
+      {!narrow && <LangSwitch />}
       <AppearanceMenu className="topbar-btn" />
       <button ref={btn} className="user-btn" onClick={() => setMenu((m) => !m)} aria-label={t('User menu')}>
         <Avatar info={user} size={28} />
@@ -92,6 +105,12 @@ function TopBar() {
               <div className="muted small">{store.mode === 'local' ? t('Local demo profile') : `@${user.login} · GitHub ID ${user.ghId}`}</div>
             </div>
           </div>
+          {narrow && (
+            <div className="user-lang">
+              {t('Language')}
+              <LangSwitch />
+            </div>
+          )}
           <div className="menu">
             {isAppAdmin && (
               <button

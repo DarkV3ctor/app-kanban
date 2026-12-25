@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import type { Board, Issue } from '../types';
 import { dueState, formatDate, hashColor, isDone, cls, todayISO } from '../lib/utils';
 import { fieldName, hasField, nobodyLabel, pointsAreRating, priorityLabel } from '../lib/fields';
+import { isTouch } from '../lib/screen';
 import { Icon, PriorityIcon, TypeIcon } from './Icons';
 import { t } from '../i18n';
 import type { BoardCtx } from './board-context';
@@ -70,7 +71,8 @@ export const IssueCard = memo(function IssueCard({ board, issue, epic, onOpen, d
         <div
           className={cls('card-title', setRenaming && 'is-editable')}
           onClick={(e) => {
-            if (!setRenaming) return;
+            // On touch screens a tap anywhere opens the issue; renaming is in the card's menu.
+            if (!setRenaming || isTouch()) return;
             e.stopPropagation();
             setRenaming(issue.id);
           }}

@@ -9,7 +9,7 @@ import { inList, isImportant, listDefaults } from '../lib/todo';
 import { addDays, cls, columnCategory, dueState, formatDate, isDone, rankBetween, readPref, todayISO, uid, writePref } from '../lib/utils';
 import { useBoard } from './board-context';
 import { Icon } from './Icons';
-import { ActionMenu, Avatar, Field, LabelChip, Modal, SearchBox, Select, memberOf } from './ui';
+import { ActionMenu, Avatar, Field, LabelChip, MAX_NAME, NameDialog, SearchBox, Select, memberOf } from './ui';
 
 /*
  * The screen of a to-do board: the lists in the board menu (TodoNav) and the tasks of the open one
@@ -418,32 +418,4 @@ function FolderDialog({ name: old, folders, onSave, onClose }: { name: string; f
   const [name, setName] = useState(old);
   const taken = name.trim() !== old && folders.includes(name.trim());
   return <NameDialog title={old ? t('Folder "{name}"', { name: old }) : t('New folder')} name={name} setName={setName} error={taken ? t('There is a folder with this name already') : undefined} onSave={onSave} onClose={onClose} />;
-}
-
-const MAX_NAME = 60;
-
-function NameDialog({ title, name, setName, error, onSave, onClose, children }: { title: string; name: string; setName: (v: string) => void; error?: string; onSave: (name: string) => void; onClose: () => void; children?: ReactNode }) {
-  const ok = !!name.trim() && !error;
-  return (
-    <Modal
-      title={title}
-      onClose={onClose}
-      size="sm"
-      footer={
-        <>
-          <button className="btn btn-subtle" onClick={onClose}>
-            {t('Cancel')}
-          </button>
-          <button className="btn btn-primary" disabled={!ok} onClick={() => onSave(name.trim())}>
-            {t('Save')}
-          </button>
-        </>
-      }
-    >
-      <Field label={t('Name')} hint={error}>
-        <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok && onSave(name.trim())} maxLength={MAX_NAME} />
-      </Field>
-      {children}
-    </Modal>
-  );
 }

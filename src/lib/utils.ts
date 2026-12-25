@@ -204,12 +204,22 @@ export function suggestKey(name: string): string {
     .slice(0, 5);
 }
 
+/** Saves a file. Phones get their share sheet: apps like Telegram ignore downloads, and there is no Downloads folder in sight. */
 export function downloadFile(filename: string, content: BlobPart, type: string): void {
-  const blob = new Blob([content], { type });
+  const file = new File([content], filename, { type });
+  if (matchMedia('(hover: none)').matches && navigator.canShare?.({ files: [file] })) {
+    // Closing the share sheet rejects too: nothing to do then.
+    navigator.share({ files: [file] }).catch((e) => (e as DOMException).name !== 'AbortError' && saveFile(file));
+    return;
+  }
+  saveFile(file);
+}
+
+function saveFile(blob: File): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = blob.name;
   document.body.appendChild(a);
   a.click();
   a.remove();

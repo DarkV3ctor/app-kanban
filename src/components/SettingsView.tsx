@@ -217,8 +217,8 @@ function Columns() {
             </span>
             <input className="input" value={c.name} onChange={(e) => patch(c.id, { name: e.target.value })} />
             <Select options={categories} value={c.category} onChange={(v) => v && patch(c.id, { category: v as ColumnCategory })} triggerClass={`status-trigger status-${c.category}`} />
-            <input className="input input-num" type="number" min={0} value={c.wip || ''} placeholder="∞" onChange={(e) => patch(c.id, { wip: Math.max(0, Number(e.target.value) || 0) })} />
-            <span className="muted">{issues.filter((x) => x.status === c.id).length}</span>
+            <input className="input input-num" type="number" min={0} value={c.wip || ''} placeholder="∞" aria-label="WIP" onChange={(e) => patch(c.id, { wip: Math.max(0, Number(e.target.value) || 0) })} />
+            <span className="muted settings-row-count">{issues.filter((x) => x.status === c.id).length}</span>
             <button className="icon-btn" onClick={() => remove(c)} disabled={cols.length <= 1} aria-label={t('Delete column')}>
               <Icon name="trash" size={16} />
             </button>

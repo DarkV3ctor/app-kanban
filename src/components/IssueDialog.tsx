@@ -4,6 +4,7 @@ import { useApp, useDiscardGuard } from '../app-context';
 import { t } from '../i18n';
 import { LINK_TYPES, epicOf, fieldLabel, inverseLink, isEpic, linkName, linkValue, renderHistoryValue } from '../lib/issues';
 import { MAX_BUILD, fieldHint, fieldName, hasField } from '../lib/fields';
+import { isTouch } from '../lib/screen';
 import { isTodo } from '../lib/todo';
 import { columnCategory, formatDateTime, rankBetween, timeAgo, uid, cls, isDone } from '../lib/utils';
 import { BoardContext, useBoard } from './board-context';
@@ -365,7 +366,7 @@ function Description({ issue, canEdit, onSave }: { issue: Issue; canEdit: boolea
             >
               {t('Cancel')}
             </button>
-            <span className="muted small">{t('Ctrl+Enter to save')}</span>
+            {!isTouch() && <span className="muted small">{t('Ctrl+Enter to save')}</span>}
           </div>
         </>
       ) : issue.description.trim() ? (
@@ -435,7 +436,17 @@ function Checklist({ issue, canEdit, onChange }: { issue: Issue; canEdit: boolea
           <li key={c.id} className={cls('checklist-item', c.done && 'is-done')}>
             <input type="checkbox" checked={c.done} disabled={!canEdit} onChange={() => onChange(items.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x)))} aria-label={c.text} />
             <InlineText className="checklist-text" value={c.text} disabled={!canEdit} onSave={(v) => onChange(items.map((x) => (x.id === c.id ? { ...x, text: v } : x)))} />
-            {canEdit && (
+            {canEdit && isTouch() && (
+              <ActionMenu
+                label={t('Actions for {key}', { key: c.text })}
+                actions={[
+                  { label: t('Move up'), icon: 'arrowUp', onClick: () => move(idx, -1), hidden: idx === 0 },
+                  { label: t('Move down'), icon: 'arrowDown', onClick: () => move(idx, 1), hidden: idx === items.length - 1 },
+                  { label: t('Delete item'), icon: 'trash', onClick: () => onChange(items.filter((x) => x.id !== c.id)), danger: true },
+                ]}
+              />
+            )}
+            {canEdit && !isTouch() && (
               <span className="row-actions">
                 <button className="icon-btn" onClick={() => move(idx, -1)} disabled={idx === 0} aria-label={t('Move up')}>
                   <Icon name="arrowUp" size={14} />
@@ -711,7 +722,7 @@ function Comments({ issue }: { issue: Issue }) {
                   autoFocus
                   minRows={3}
                   maxLength={20_000}
-                  placeholder={t('Add a comment… (Ctrl+Enter to send)')}
+                  placeholder={isTouch() ? t('Add a comment…') : t('Add a comment… (Ctrl+Enter to send)')}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send();
                   }}
