@@ -7,6 +7,7 @@ import {
   initializeAuth,
   browserPopupRedirectResolver,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as fbSignOut,
@@ -40,7 +41,9 @@ import type { FirebaseWebConfig } from '../config';
 import { config } from '../config';
 import { lookupGitHubUserById } from '../lib/github';
 import { normalizeBoard, normalizeComment, normalizeHistoryEntry, normalizeIssue } from '../lib/normalize';
+import { sealToken } from '../lib/telegram-login';
 import { uid } from '../lib/utils';
+import { TELEGRAM_KEY, hasLoginCode, takeLoginToken } from '../telegram';
 import { t } from '../i18n';
 import type { CreatorEntry, Store } from './types';
 
@@ -77,7 +80,7 @@ function writeProfile(ghId: string, p: Omit<CachedProfile, 'at'>) {
 }
 
 /** Settings of the device, not of the user: they stay after signing out (as does the demo mode's own data, kb-local-*). */
-const DEVICE_KEYS = new Set(['kb-lang', 'kb-theme', 'kb-design']);
+const DEVICE_KEYS = new Set(['kb-lang', 'kb-theme', 'kb-design', TELEGRAM_KEY]);
 
 /** Removes what this app keeps in the browser for the signed-in user (profiles, filters, per-board view settings). */
 function clearLocalUserData() {
@@ -198,6 +201,17 @@ async function initAppCheck(app: FirebaseApp, siteKey: string) {
 const REDIRECT_FLAG = 'kb-auth-redirect';
 const BATCH = 400;
 
+function githubProvider(): GithubAuthProvider {
+  const provider = new GithubAuthProvider();
+  provider.setCustomParameters({ allow_signup: 'true' });
+  return provider;
+}
+
+function closedByUser(e: unknown): boolean {
+  const code = (e as { code?: string })?.code;
+  return code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
+}
+
 export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store> {
   const app = initializeApp(cfg);
   if (config.appCheckSiteKey) await initAppCheck(app, config.appCheckSiteKey);
@@ -223,6 +237,19 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
         (e) => authError(e).message,
       )
     : Promise.resolve(null);
+
+  /** The Mini App was opened with the result of a sign-in made in the browser (see src/telegram.ts). */
+  async function finishTelegramSignIn(): Promise<string | null> {
+    const token = await takeLoginToken();
+    if (!token) return t('This sign-in link is no longer valid. Sign in again.');
+    try {
+      saveProfileFrom(await signInWithCredential(auth, GithubAuthProvider.credential(token)));
+      return null;
+    } catch (e) {
+      return authError(e).message;
+    }
+  }
+  const startupError = hasLoginCode() ? finishTelegramSignIn() : redirectError;
 
   const boardRef = (id: string) => doc(fs, 'boards', id);
   const issuesCol = (boardId: string) => collection(fs, 'boards', boardId, 'issues');
@@ -298,17 +325,15 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
     },
 
     async signIn() {
-      const provider = new GithubAuthProvider();
-      provider.setCustomParameters({ allow_signup: 'true' });
+      const provider = githubProvider();
       try {
         saveProfileFrom(await signInWithPopup(auth, provider));
       } catch (e) {
-        const code = (e as { code?: string })?.code;
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+        if (closedByUser(e)) return;
         // Some embedded browsers have no popups at all; the redirect flow is the only option there.
         // (A blocked popup is reported instead: on GitHub Pages the redirect flow fails in browsers
         // that partition third-party storage, because the auth domain differs from the site.)
-        if (code === 'auth/operation-not-supported-in-this-environment') {
+        if ((e as { code?: string })?.code === 'auth/operation-not-supported-in-this-environment') {
           try {
             sessionStorage.setItem(REDIRECT_FLAG, '1');
           } catch {
@@ -321,8 +346,21 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
       }
     },
 
+    async signInForTelegram(publicKey) {
+      try {
+        const res = await signInWithPopup(auth, githubProvider());
+        saveProfileFrom(res);
+        const token = GithubAuthProvider.credentialFromResult(res)?.accessToken;
+        if (!token) throw new Error(t('GitHub did not confirm the sign-in. Try again.'));
+        return await sealToken(publicKey, token);
+      } catch (e) {
+        if (closedByUser(e)) return null;
+        throw authError(e);
+      }
+    },
+
     consumeAuthError() {
-      return redirectError;
+      return startupError;
     },
 
     async signOut() {

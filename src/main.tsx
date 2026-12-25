@@ -12,6 +12,7 @@ import { initStore } from './store';
 import { Root } from './App';
 import { Spinner } from './components/ui';
 import { loadBoardPage } from './board-loader';
+import { initTelegram } from './telegram';
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -27,6 +28,7 @@ if (window.top !== window.self) {
     </div>,
   );
 } else {
+  initTelegram();
   // Shown while the storage (Firebase) loads, instead of a blank page.
   root.render(<Spinner label={t('Loading…')} />);
   // A link to a board: fetch the board chunk in parallel with Firebase.

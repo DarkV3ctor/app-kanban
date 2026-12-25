@@ -54,6 +54,16 @@ export const UK: Record<string, string> = {
   'Sign out': 'Вийти',
   'Sign in with GitHub': 'Увійти через GitHub',
   'Signing in…': 'Вхід…',
+  'The sign-in page has opened in your browser. Sign in there and return to Telegram with the button on that page.':
+    'Сторінка входу відкрилася у вашому браузері. Увійдіть там і поверніться в Telegram кнопкою на тій сторінці.',
+  'Sign in for Telegram': 'Вхід для Telegram',
+  'You are signing in to Kanban in the Telegram bot @{bot}. Continue only if you opened this page from Telegram yourself.':
+    'Ви входите в Kanban у Telegram-боті @{bot}. Продовжуйте, лише якщо ви самі відкрили цю сторінку з Telegram.',
+  'If the GitHub window does not open, open this page in Chrome or Safari.': 'Якщо вікно GitHub не відкривається, відкрийте цю сторінку в Chrome або Safari.',
+  'Almost done: go back to Telegram to finish signing in.': 'Майже готово: поверніться в Telegram, щоб завершити вхід.',
+  'Return to Telegram': 'Повернутися в Telegram',
+  'Telegram did not open?': 'Telegram не відкрився?',
+  'Stay in the browser': 'Залишитися в браузері',
   'Enter demo mode': 'Увійти в демо-режим',
   'You (demo)': 'Ви (демо)',
   'Demo mode.': 'Демо-режим.',
@@ -71,6 +81,8 @@ export const UK: Record<string, string> = {
   'Domain {host} is not listed in Firebase → Authentication → Settings → Authorized domains':
     'Домен {host} не додано в Firebase → Authentication → Settings → Authorized domains',
   'GitHub sign-in is not enabled in Firebase → Authentication → Sign-in method': 'Вхід через GitHub не ввімкнено в Firebase → Authentication → Sign-in method',
+  'This sign-in link is no longer valid. Sign in again.': 'Це посилання для входу вже недійсне. Увійдіть ще раз.',
+  'GitHub did not confirm the sign-in. Try again.': 'GitHub не підтвердив вхід. Спробуйте ще раз.',
   'Invalid GitHub username': 'Некоректний логін GitHub',
   'GitHub user "{login}" not found': 'Користувача GitHub «{login}» не знайдено',
   'GitHub API rate limit exceeded, try again later': 'Перевищено ліміт запитів до GitHub API, спробуйте пізніше',

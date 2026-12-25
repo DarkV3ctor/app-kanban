@@ -34,7 +34,12 @@ export interface Store {
   onAuth(cb: (u: AppUser | null) => void): Unsub;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
-  /** Error from a redirect sign-in that finished while the page was reloading (null if none). */
+  /**
+   * Signs in here, in the browser, for the Telegram Mini App that opened this page: returns the code
+   * for the link back to it (see src/telegram.ts), or null if the user closed the sign-in window.
+   */
+  signInForTelegram(publicKey: string): Promise<string | null>;
+  /** Error from a sign-in that finished while the page was loading: by redirect or through Telegram (null if none). */
   consumeAuthError(): Promise<string | null>;
 
   canCreateBoards(user: AppUser): Promise<boolean>;

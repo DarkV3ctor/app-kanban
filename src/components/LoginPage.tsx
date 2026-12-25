@@ -1,19 +1,26 @@
 import { useEffect, useState } from 'react';
 import type { Store } from '../store';
 import { t } from '../i18n';
+import { hasLoginCode, needsBrowserSignIn, openBrowserSignIn } from '../telegram';
 import { AppLogo, GitHubMark, Icon } from './Icons';
 import { LangSwitch } from './LangSwitch';
 import { AppearanceMenu } from './AppearanceMenu';
 
 export function LoginPage({ store }: { store: Store }) {
-  const [busy, setBusy] = useState(false);
+  // Opened from Telegram with a finished sign-in: the store is completing it.
+  const [busy, setBusy] = useState(hasLoginCode);
+  const [inBrowser, setInBrowser] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const demo = store.mode === 'local';
 
-  // Errors of a redirect sign-in arrive after the page has reloaded.
+  // Errors of a sign-in that went through another page arrive after this one has loaded.
   useEffect(() => {
     let alive = true;
-    store.consumeAuthError().then((e) => alive && e && setError(e));
+    store.consumeAuthError().then((e) => {
+      if (!alive || !e) return;
+      setBusy(false);
+      setError(e);
+    });
     return () => {
       alive = false;
     };
@@ -23,7 +30,10 @@ export function LoginPage({ store }: { store: Store }) {
     setBusy(true);
     setError(null);
     try {
-      await store.signIn();
+      if (!demo && needsBrowserSignIn()) {
+        await openBrowserSignIn();
+        setInBrowser(true);
+      } else await store.signIn();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -48,6 +58,7 @@ export function LoginPage({ store }: { store: Store }) {
           {busy ? t('Signing in…') : demo ? t('Enter demo mode') : t('Sign in with GitHub')}
         </button>
         {error && <div className="alert alert-error">{error}</div>}
+        {inBrowser && !error && <div className="alert alert-info login-note">{t('The sign-in page has opened in your browser. Sign in there and return to Telegram with the button on that page.')}</div>}
         <ul className="login-features">
           <li>🎮 {t('Game dev template: features, bugs, art, audio, levels, milestones')}</li>
           <li>🏠 {t('Home template: chores, shopping, repairs, finances, health')}</li>

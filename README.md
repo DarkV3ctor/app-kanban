@@ -116,7 +116,8 @@ window.KANBAN_CONFIG = {
     appId: "1:...:web:..."
   },
   appAdmins: ["78609208"],
-  appCheckSiteKey: null
+  appCheckSiteKey: null,
+  telegramBot: null
 };
 ```
 
@@ -133,6 +134,17 @@ Find the numeric GitHub ID (`https://api.github.com/users/<username>`, field `id
 
 Regular board members don't need this — a board owner or admin adds them on the board's Members page.
 
+### Telegram (optional)
+
+The site can be opened inside Telegram as a bot's Mini App, with no server behind the bot:
+
+1. In [@BotFather](https://t.me/BotFather) create a bot (`/newbot`), or pick one in `/mybots`.
+2. **Bot Settings → Menu Button**: set the site's address. This is the button in the chat with the bot.
+3. **Bot Settings → Configure Mini App**: enable it with the same address. Sign-in needs it: this is what the link back to Telegram opens.
+4. Put the bot's username (without `@`) into `telegramBot` in `public/config.js` and deploy.
+
+Telegram's built-in browser blocks the GitHub sign-in window, so the sign-in button opens the site in the normal browser; after signing in there, "Return to Telegram" finishes it in the Mini App. That browser stays signed in too. Telegram Web shows sites in a frame, which this app refuses (see [Security](#security)); use the mobile or desktop app.
+
 ---
 
 ## Security
@@ -144,6 +156,7 @@ What the app does:
 - **Content Security Policy:** the production build adds a CSP `<meta>` tag (GitHub Pages cannot send headers), built from `public/config.js` in [`vite.config.ts`](vite.config.ts).
 - **Nothing is cached on disk:** boards are cached in memory only (an older on-disk copy is deleted on start), and signing out clears the app's local data (profiles, filters, per-board view settings — only the language and appearance stay) and reloads the page.
 - **No framing:** the app refuses to run inside another site's frame, so its buttons cannot be overlaid by a hostile page (GitHub Pages cannot send `frame-ancestors` / `X-Frame-Options`, so this is checked in the app).
+- **Telegram sign-in:** the GitHub token goes from the browser to the Mini App in a `t.me` link, encrypted for a one-time key that never leaves the Mini App and works for 15 minutes. Another Telegram account, or anyone who sees the link later, cannot use it ([`src/lib/telegram-login.ts`](src/lib/telegram-login.ts)).
 - **Exports carry no people:** a board's JSON export has no members, names or GitHub IDs (only assignments to yourself), so it can be shared as a template; CSV cells that a spreadsheet would run as formulas are escaped.
 
 What you should set up in the consoles (one-time):
@@ -189,7 +202,7 @@ UI strings are written in English and wrapped in `t('…')`; the English text is
 **Layout:**
 
 ```
-public/config.js              runtime settings (Firebase, app admins, App Check)
+public/config.js              runtime settings (Firebase, app admins, App Check, Telegram bot)
 firestore.rules               server-side access rules and data validation
 src/i18n.ts                   translation helpers and language switch
 src/locales/                  Ukrainian UI strings and template text (EN / UK)
@@ -197,6 +210,7 @@ src/templates.ts              board templates (game dev, home, to-do list, softw
 src/store/                    storage: firebaseStore (cloud) and localStore (demo)
 src/lib/normalize.ts          coerces data read from the database into valid shapes
 src/lib/markdown.ts           safe Markdown rendering
+src/telegram.ts               running inside Telegram as a Mini App, sign-in through the browser
 src/components/               UI: board, issue dialog, list, releases, settings, members
 scripts/check-i18n.ts         translation coverage check
 tests/unit/                   unit tests (node:test)

@@ -14,6 +14,9 @@
  *                  (see "Security hardening" in the README). null = App Check is off.
  *                  The build reads this file to add reCAPTCHA to the Content Security Policy,
  *                  so rebuild after changing it.
+ *
+ * telegramBot: optional username (without @) of the Telegram bot that opens this site as a Mini App
+ *              (see "Telegram" in the README). null = no bot.
  */
 window.KANBAN_CONFIG = {
   firebase: {
@@ -25,5 +28,6 @@ window.KANBAN_CONFIG = {
     appId: "1:315511278198:web:42c71ee4e9c975daaf6d57"
   },
   appAdmins: ["78609208"],
-  appCheckSiteKey: "6LdNkiguAAAAALw0Ps-8-vwrYhtcafx8JVtZZ5Fw"
+  appCheckSiteKey: "6LdNkiguAAAAALw0Ps-8-vwrYhtcafx8JVtZZ5Fw",
+  telegramBot: "KanbanToDoAppBot"
 };

@@ -1194,6 +1194,16 @@ textarea.input {
 .login-card p {
   margin: 0 0 24px;
 }
+.login-note {
+  margin: 12px 0 0;
+  text-align: left;
+}
+.login-wide {
+  width: 100%;
+}
+.login-card .login-more {
+  margin: 12px 0;
+}
 .login-features {
   list-style: none;
   padding: 0;
