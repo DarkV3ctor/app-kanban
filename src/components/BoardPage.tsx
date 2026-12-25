@@ -197,9 +197,7 @@ export function BoardPage({ boardId, view, route }: { boardId: string; view: str
     // To-do boards: the line that adds a task, when it is there.
     const add = document.querySelector<HTMLInputElement>('.todo-add input');
     if (add) return add.focus();
-    // On phones the board shows one column at a time: the issue goes there.
-    const status = document.querySelector<HTMLElement>('.column-tab.is-active')?.dataset.status;
-    setCreating(status ? { status } : {});
+    setCreating({});
   }, []);
 
   // Keyboard shortcuts: C — create issue, / — search, [ — show / hide the menu

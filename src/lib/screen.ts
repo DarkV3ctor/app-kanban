@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-/** Phones: keep in sync with the breakpoint in styles-phone.css. */
-const narrow = matchMedia('(max-width: 760px)');
+/** Phones, also held sideways: keep in sync with the breakpoint in styles-phone.css. */
+const narrow = matchMedia('(max-width: 760px), (max-height: 500px) and (hover: none)');
 const subscribe = (l: () => void) => {
   narrow.addEventListener('change', l);
   return () => narrow.removeEventListener('change', l);

@@ -6,7 +6,7 @@ import { applyFilters } from '../lib/issues';
 import { fieldName, hasField } from '../lib/fields';
 import { cls, isDone, monthName, toISODate, todayISO } from '../lib/utils';
 import { useBoard } from './board-context';
-import { useNarrow } from '../lib/screen';
+import { isNarrow, useNarrow } from '../lib/screen';
 import { FilterBar } from './FilterBar';
 import { Icon, TypeIcon } from './Icons';
 import { StatusBadge } from './IssueFields';
@@ -48,7 +48,7 @@ function readMode(): Mode {
   } catch {
     /* ignore */
   }
-  return matchMedia('(max-width: 760px)').matches ? 'list' : 'month';
+  return isNarrow() ? 'list' : 'month';
 }
 
 function readMonth(boardId: string): string {

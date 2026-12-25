@@ -1,5 +1,5 @@
 /*
- * Phones (up to 760px wide; keep in sync with src/lib/screen.ts) and touch screens, for every design.
+ * Phones (up to 760px wide, or held sideways; keep in sync with src/lib/screen.ts) and touch screens, for every design.
  * Loaded after the designs. ":root" in front of a selector gives it the weight of the designs' own
  * "[data-design='…']" rules, so the layout here wins over them; colours, fonts and shadows stay theirs.
  */
@@ -56,7 +56,7 @@
 /* ==========================================================================
    Phones
    ========================================================================== */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (hover: none) {
   .app {
     height: 100dvh;
     overscroll-behavior: none;
@@ -547,88 +547,138 @@
     border-top: 1px solid var(--border);
   }
 
-  /* ---- Kanban: one column at a time ---- */
-  .column-tabs {
-    position: relative;
+  /* ---- Kanban: the columns one below another ---- */
+  .kanban-view {
     flex: none;
-    display: flex;
-    gap: 6px;
-    margin: 0 -16px 8px;
-    padding: 0 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
-  .column-tab {
+  .kanban-stack {
+    padding-bottom: 24px;
+  }
+  .stack-column {
+    position: sticky;
+    top: -20px; /* The name itself right under the top bar: over its own padding and that of .board-main. */
+    z-index: 2;
+    padding: 10px 0 4px;
+  }
+  /* While a card is being dragged, or with the form for a new one open, the names scroll along. */
+  .is-dragging-card .stack-column,
+  .stack-column.is-adding {
+    position: relative;
+  }
+  .stack-column.is-adding {
+    z-index: 3;
+  }
+  :root .stack-column > .column-head {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--bg-hover);
-    color: var(--text-subtle);
+    width: auto;
+    max-width: none;
+    gap: 0;
+    padding: 0;
+    border-radius: var(--radius-col);
     font-size: 13px;
-    font-weight: 500;
+  }
+  .stack-column > .quick-create {
+    margin-top: 6px;
+  }
+  .kanban-stack .card-wrap {
+    padding: 3px 0;
+  }
+  /* The cards must not show through the name they scroll under. */
+  :root[data-design='translucent'] .stack-column > .column-head {
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  .stack-toggle,
+  .stack-add,
+  .stack-add-column {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
     cursor: pointer;
   }
-  .column-tab.is-active {
-    background: var(--bg-selected);
-    color: var(--link);
+  .stack-toggle {
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+    padding: 0 0 0 10px;
+    text-align: left;
   }
-  .column-tab.is-over .column-count {
-    color: var(--danger-text);
-    font-weight: 700;
+  .stack-toggle svg {
+    flex: none;
   }
-  .kanban {
-    --col-w: min(calc(100vw - 56px), 420px);
+  .stack-toggle .column-done-icon {
+    margin-left: 0;
   }
-  .kanban-scroll {
-    margin: 0 -16px;
-    padding: 0 16px 16px;
-    scroll-padding-left: 16px;
-    scroll-snap-type: x mandatory;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
+  .stack-add {
+    flex: none;
+    justify-content: center;
+    width: 48px;
   }
-  .kanban-scroll.is-dragging-card {
-    scroll-snap-type: none;
+  .stack-add-column {
+    justify-content: center;
+    gap: 6px;
+    color: var(--text-subtle);
+    font-weight: 500;
   }
-  .column-head,
-  .column {
-    flex-grow: 0;
-    max-width: none;
-  }
-  .column-head {
-    scroll-snap-align: start;
-  }
-  .kanban-header-row + .lane:not(:has(.lane-head)) .column {
-    min-height: calc(100dvh - 330px);
+  .kanban-stack .lane-head {
+    position: static;
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 4px 0;
   }
   .card-title {
     font-size: 15px;
   }
-  /* The ⋯ is always there: quiet, and beside the text rather than over it. On a cover it keeps its frame. */
+  /* A cover is a thumbnail beside the text: across the card, only two cards would fit on the screen. */
+  .card:has(> .card-cover) {
+    display: grid;
+    grid-template: auto auto 1fr / 72px minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .card > .card-cover {
+    grid-area: 1 / 1 / 4;
+    height: 102px;
+  }
+  .card-cover .cover-backdrop {
+    display: none;
+  }
+  .card-cover .cover-img {
+    object-fit: cover;
+  }
+  .card-cover ~ * {
+    grid-column: 2;
+  }
+  .card-cover ~ .card-tags {
+    grid-row: 2;
+  }
+  .card-cover ~ .card-meta {
+    grid-row: 3;
+    align-self: end;
+  }
+  /* The ⋯ is always there: quiet, and beside the text rather than over it. */
   :root .card-menu {
     width: 32px;
     height: 32px;
   }
-  :root :is(.card-wrap:not(:has(.card-cover)), .board-item) .card-menu {
+  :root .card-menu {
     --cd-bg: transparent;
     --cd-line: transparent;
     --cd-shadow: none;
     --cd-fg: var(--text-subtle);
   }
-  .card > .card-title:first-child {
+  .card > .card-title {
     padding-right: 30px;
   }
   .card-wrap .card-menu {
     top: 5px;
     right: 6px;
-  }
-  .quick-create-btn {
-    min-height: 44px;
   }
 
   /* ---- Issue list: cards instead of a wide table ---- */
@@ -637,7 +687,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 8px;
+    margin: 0 0 8px;
   }
   .list-sort {
     display: flex;
@@ -778,6 +828,18 @@
   .perm-table th,
   .perm-table td {
     padding: 6px 4px;
+  }
+  /* The levels' names stand upright, so that all five fit without scrolling. */
+  .perm-table th:not(:first-child) {
+    width: 34px;
+    height: 104px;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    border-bottom: 0;
+    text-align: left;
+  }
+  .perm-table th:first-child {
+    vertical-align: bottom;
   }
   .inline-form {
     flex-wrap: wrap;
@@ -1028,7 +1090,32 @@
     align-self: center;
   }
 }
-@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+/* Held sideways there is little height: the bars get lower. */
+@media (max-height: 500px) and (hover: none) {
+  :root .topbar {
+    height: 44px;
+  }
+  .board-tab {
+    flex-direction: row;
+    gap: 6px;
+    height: 44px;
+    font-size: 12px;
+  }
+  .board-tab-add {
+    width: 52px;
+    height: 36px;
+  }
+  /* Sheets and dialogs reach the edges of the screen, their content stays clear of the notch. */
+  :root :is(.popover, .modal) {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  :root .sidebar {
+    padding-left: max(env(safe-area-inset-left, 0px), 12px);
+    padding-right: max(env(safe-area-inset-right, 0px), 12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 760px), (prefers-reduced-motion: reduce) and (max-height: 500px) and (hover: none) {
   :root :is(.popover, .modal-sm) {
     animation: none;
   }
