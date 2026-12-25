@@ -12,6 +12,10 @@ import { isSealedCode, openCode, sealCode, signInState } from './lib/telegram-lo
  *   2. GitHub returns to this site with a one-time code (the site is one of the OAuth app's callback URLs);
  *   3. that page links back to the bot with the code, encrypted (lib/telegram-login.ts);
  *   4. the Mini App opens with it and Firebase exchanges it for the sign-in.
+ *
+ * The site opened from its icon on an iPhone's Home Screen signs in the same way: there the GitHub
+ * window cannot hand its result back either. But the page goes to GitHub itself and GitHub returns to
+ * that same page, so step 3 is not needed.
  */
 
 type ReceiveEvent = (type: string, data?: unknown) => void;
@@ -42,6 +46,8 @@ let active = false;
 /** The version of the Mini App protocol: 6.1 is the first with the Back button. */
 let version = 0;
 let sealedCode: string | null = null;
+/** GitHub's answer to this page itself (on the Home Screen). */
+let directResult: { state: string; code: string } | null = null;
 
 function postEvent(type: string, data: unknown = '') {
   window.TelegramWebviewProxy?.postEvent(type, JSON.stringify(data));
@@ -113,14 +119,29 @@ export function setTelegramBack(handler: (() => void) | null) {
   onBack = handler;
 }
 
-/** Paints Telegram's header and the area around the page in the colours of the current design. */
-export function syncTelegramColors() {
-  if (!active) return;
+/**
+ * Paints what surrounds the page in the colours of the current design: Telegram's header and
+ * background, or the iPhone's status bar when the site was opened from the Home Screen.
+ */
+export function syncSystemColors() {
+  if (!active && !isHomeScreen()) return;
   const page = getComputedStyle(document.body).backgroundColor;
   const bar = document.querySelector('.topbar');
-  postEvent('web_app_set_header_color', { color: hex(page, bar && getComputedStyle(bar).backgroundColor) });
+  const header = hex(page, bar && getComputedStyle(bar).backgroundColor);
+  if (!active) return setThemeColor(header);
+  postEvent('web_app_set_header_color', { color: header });
   postEvent('web_app_set_background_color', { color: hex(page) });
   postEvent('web_app_set_bottom_bar_color', { color: hex(page) });
+}
+
+function setThemeColor(color: string) {
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.append(meta);
+  }
+  meta.content = color;
 }
 
 /** The colours laid over each other, as the #rrggbb that Telegram takes. */
@@ -146,12 +167,17 @@ export function needsBrowserSignIn(): boolean {
   return active && !!config.telegramBot;
 }
 
+/** Opened from the icon on an iPhone's or iPad's Home Screen (only Safari has this property). */
+export function isHomeScreen(): boolean {
+  return !active && (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
 /** The site's own address: where GitHub returns to. Must be a callback URL of the GitHub OAuth app. */
 export function callbackUrl(): string {
   return new URL('./', location.origin + location.pathname).href;
 }
 
-// ---- In the Mini App ---------------------------------------------------------
+// ---- In the Mini App and on the Home Screen ------------------------------------
 
 /** The sign-in started here and not finished yet. Pressing the button again continues the same one. */
 export function pendingSignIn(): PendingSignIn | null {
@@ -163,25 +189,29 @@ export function pendingSignIn(): PendingSignIn | null {
   }
 }
 
-export function openBrowserSignIn({ authUri, sessionId }: PendingSignIn) {
+/** Goes to GitHub: in the normal browser from the Mini App, in this same page on the Home Screen. */
+export function openGitHubSignIn({ authUri, sessionId }: PendingSignIn) {
   localStorage.setItem(PENDING_KEY, JSON.stringify({ authUri, sessionId, at: Date.now() }));
   // Through this site rather than straight to GitHub: phones hand links to github.com over to the GitHub app.
   const url = new URL(callbackUrl());
   url.searchParams.set(FORWARD_PARAM, authUri);
-  postEvent('web_app_open_link', { url: url.href });
+  if (active) postEvent('web_app_open_link', { url: url.href });
+  else location.assign(url);
 }
 
 /** Whether this page was opened with the result of a sign-in. */
 export function hasSignInResult(): boolean {
-  return sealedCode !== null;
+  return sealedCode !== null || directResult !== null;
 }
 
 /** What Firebase needs to finish the sign-in; null if the link is old or belongs to another sign-in. */
 export async function takeSignInResult(): Promise<{ requestUri: string; sessionId: string } | null> {
   const pending = pendingSignIn();
   const state = pending && signInState(pending.authUri, callbackUrl());
-  if (!sealedCode || !pending || !state) return null;
-  const code = await openCode(state, sealedCode).catch(() => null);
+  if (!pending || !state) return null;
+  let code: string | null = null;
+  if (directResult) code = directResult.state === state ? directResult.code : null;
+  else if (sealedCode) code = await openCode(state, sealedCode).catch(() => null);
   if (!code) return null;
   // GitHub's code works once, so the next attempt has to start over, whatever comes of this one.
   localStorage.removeItem(PENDING_KEY);
@@ -190,9 +220,9 @@ export async function takeSignInResult(): Promise<{ requestUri: string; sessionI
 
 // ---- In the normal browser ---------------------------------------------------
 
-/** Opened by the Mini App: goes on to GitHub. */
+/** Opened by openGitHubSignIn(): goes on to GitHub. */
 export function forwardToGitHub(): boolean {
-  const authUri = config.telegramBot && !active ? new URLSearchParams(location.search).get(FORWARD_PARAM) : null;
+  const authUri = (config.telegramBot || isHomeScreen()) && !active ? new URLSearchParams(location.search).get(FORWARD_PARAM) : null;
   if (!authUri || !signInState(authUri, callbackUrl())) return false;
   location.replace(authUri);
   return true;
@@ -203,6 +233,17 @@ export interface GitHubReturn {
   app: string;
   web: string;
   ok: boolean;
+}
+
+/** On the Home Screen, back from GitHub: keeps the code for takeSignInResult(). A refusal just shows the login page again. */
+export function receiveDirectResult() {
+  if (!isHomeScreen()) return;
+  const q = new URLSearchParams(location.search);
+  const state = q.get('state');
+  const code = q.get('code');
+  if (!state || !(code || q.has('error'))) return;
+  history.replaceState(null, '', location.pathname);
+  if (code) directResult = { state, code };
 }
 
 /** Back from GitHub: the links to the Mini App. Null on a normal visit. */

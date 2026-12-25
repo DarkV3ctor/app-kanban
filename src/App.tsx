@@ -7,7 +7,7 @@ import { useAppearance, useIsDark } from './appearance';
 import { config, isDemo } from './config';
 import { closeTopLayer, useHasLayers } from './lib/layers';
 import { useNarrow } from './lib/screen';
-import { setTelegramBack, syncTelegramColors } from './telegram';
+import { setTelegramBack, syncSystemColors } from './telegram';
 import { t } from './i18n';
 import { AppLogo, Icon, GitHubMark } from './components/Icons';
 import { Avatar, ErrorBoundary, Popover, Spinner } from './components/ui';
@@ -25,7 +25,7 @@ export function Root({ store }: { store: Store }) {
   useEffect(() => store.onAuth(setUser), [store]);
   const { design } = useAppearance();
   const dark = useIsDark();
-  useEffect(syncTelegramColors, [design, dark, user]);
+  useEffect(syncSystemColors, [design, dark, user]);
 
   if (user === undefined) return <Spinner label={t('Loading…')} />;
   if (!user) return <LoginPage store={store} />;

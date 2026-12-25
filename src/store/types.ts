@@ -32,7 +32,7 @@ export interface Store {
   mode: 'firebase' | 'local';
 
   onAuth(cb: (u: AppUser | null) => void): Unsub;
-  /** In the Telegram Mini App this only opens the browser; the sign-in is finished on the next launch (see src/telegram.ts). */
+  /** In the Telegram Mini App and on the Home Screen this only goes to GitHub; the sign-in is finished when the page next loads (see src/telegram.ts). */
   signIn(): Promise<void>;
   signOut(): Promise<void>;
   /** Error from a sign-in that finished while the page was loading: by redirect or through Telegram (null if none). */

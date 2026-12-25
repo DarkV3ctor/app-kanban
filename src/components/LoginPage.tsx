@@ -7,7 +7,7 @@ import { LangSwitch } from './LangSwitch';
 import { AppearanceMenu } from './AppearanceMenu';
 
 export function LoginPage({ store }: { store: Store }) {
-  // Opened from Telegram with a finished sign-in: the store is completing it.
+  // Opened with a finished sign-in (from Telegram, or back from GitHub on the Home Screen): the store is completing it.
   const [busy, setBusy] = useState(hasSignInResult);
   const [inBrowser, setInBrowser] = useState(false);
   const [error, setError] = useState<string | null>(null);

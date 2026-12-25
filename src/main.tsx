@@ -15,7 +15,7 @@ import { Spinner } from './components/ui';
 import { loadBoardPage } from './board-loader';
 import { trackKeyboard } from './lib/screen';
 import { TelegramReturnPage } from './components/TelegramReturnPage';
-import { forwardToGitHub, initTelegram, returnedFromGitHub } from './telegram';
+import { forwardToGitHub, initTelegram, receiveDirectResult, returnedFromGitHub } from './telegram';
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -32,6 +32,7 @@ if (window.top !== window.self) {
   );
 } else {
   initTelegram();
+  receiveDirectResult();
   trackKeyboard();
   // Shown while the storage (Firebase) loads, instead of a blank page.
   root.render(<Spinner label={t('Loading…')} />);

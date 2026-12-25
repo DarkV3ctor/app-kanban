@@ -42,7 +42,7 @@ import { config } from '../config';
 import { lookupGitHubUserById } from '../lib/github';
 import { normalizeBoard, normalizeComment, normalizeHistoryEntry, normalizeIssue } from '../lib/normalize';
 import { uid } from '../lib/utils';
-import { TELEGRAM_KEY, callbackUrl, hasSignInResult, needsBrowserSignIn, openBrowserSignIn, pendingSignIn, takeSignInResult } from '../telegram';
+import { TELEGRAM_KEY, callbackUrl, hasSignInResult, isHomeScreen, needsBrowserSignIn, openGitHubSignIn, pendingSignIn, takeSignInResult } from '../telegram';
 import { t } from '../i18n';
 import type { CreatorEntry, Store } from './types';
 
@@ -254,15 +254,15 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
       )
     : Promise.resolve(null);
 
-  // Signing in from the Telegram Mini App: the steps are described in src/telegram.ts.
-  async function startTelegramSignIn() {
-    const pending = pendingSignIn();
-    if (pending) return openBrowserSignIn(pending);
+  // Signing in without GitHub's window, in the Telegram Mini App and on the Home Screen: see src/telegram.ts.
+  async function startSignInWithoutPopup() {
+    const pending = isHomeScreen() ? null : pendingSignIn();
+    if (pending) return openGitHubSignIn(pending);
     const res = await authApi('createAuthUri', { providerId: 'github.com', continueUri: callbackUrl() });
-    openBrowserSignIn({ authUri: String(res.authUri), sessionId: String(res.sessionId) });
+    openGitHubSignIn({ authUri: String(res.authUri), sessionId: String(res.sessionId) });
   }
 
-  async function finishTelegramSignIn(): Promise<string | null> {
+  async function finishSignInWithoutPopup(): Promise<string | null> {
     const result = await takeSignInResult();
     if (!result) return t('This sign-in link is no longer valid. Sign in again.');
     try {
@@ -273,7 +273,7 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
       return authError(e).message;
     }
   }
-  const startupError = hasSignInResult() ? finishTelegramSignIn() : redirectError;
+  const startupError = hasSignInResult() ? finishSignInWithoutPopup() : redirectError;
 
   const boardRef = (id: string) => doc(fs, 'boards', id);
   const issuesCol = (boardId: string) => collection(fs, 'boards', boardId, 'issues');
@@ -349,8 +349,8 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
     },
 
     async signIn() {
-      if (needsBrowserSignIn()) {
-        await startTelegramSignIn().catch((e) => {
+      if (needsBrowserSignIn() || isHomeScreen()) {
+        await startSignInWithoutPopup().catch((e) => {
           throw authError(e);
         });
         return;
