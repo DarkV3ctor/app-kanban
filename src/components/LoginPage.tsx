@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { Store } from '../store';
 import { t } from '../i18n';
-import { hasLoginCode, needsBrowserSignIn, openBrowserSignIn } from '../telegram';
+import { hasSignInResult, needsBrowserSignIn } from '../telegram';
 import { AppLogo, GitHubMark, Icon } from './Icons';
 import { LangSwitch } from './LangSwitch';
 import { AppearanceMenu } from './AppearanceMenu';
 
 export function LoginPage({ store }: { store: Store }) {
   // Opened from Telegram with a finished sign-in: the store is completing it.
-  const [busy, setBusy] = useState(hasLoginCode);
+  const [busy, setBusy] = useState(hasSignInResult);
   const [inBrowser, setInBrowser] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const demo = store.mode === 'local';
@@ -30,10 +30,8 @@ export function LoginPage({ store }: { store: Store }) {
     setBusy(true);
     setError(null);
     try {
-      if (!demo && needsBrowserSignIn()) {
-        await openBrowserSignIn();
-        setInBrowser(true);
-      } else await store.signIn();
+      await store.signIn();
+      setInBrowser(!demo && needsBrowserSignIn());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

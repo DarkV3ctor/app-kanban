@@ -124,9 +124,6 @@ export const localStore: Store = {
     localStorage.setItem('kb-local-signed-out', '1');
     window.dispatchEvent(new Event('kb-local-auth'));
   },
-  async signInForTelegram() {
-    return null; // There is no GitHub sign-in in demo mode.
-  },
   async consumeAuthError() {
     return null;
   },

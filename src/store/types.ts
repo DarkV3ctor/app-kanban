@@ -32,13 +32,9 @@ export interface Store {
   mode: 'firebase' | 'local';
 
   onAuth(cb: (u: AppUser | null) => void): Unsub;
+  /** In the Telegram Mini App this only opens the browser; the sign-in is finished on the next launch (see src/telegram.ts). */
   signIn(): Promise<void>;
   signOut(): Promise<void>;
-  /**
-   * Signs in here, in the browser, for the Telegram Mini App that opened this page: returns the code
-   * for the link back to it (see src/telegram.ts), or null if the user closed the sign-in window.
-   */
-  signInForTelegram(publicKey: string): Promise<string | null>;
   /** Error from a sign-in that finished while the page was loading: by redirect or through Telegram (null if none). */
   consumeAuthError(): Promise<string | null>;
 

@@ -41,9 +41,8 @@ import type { FirebaseWebConfig } from '../config';
 import { config } from '../config';
 import { lookupGitHubUserById } from '../lib/github';
 import { normalizeBoard, normalizeComment, normalizeHistoryEntry, normalizeIssue } from '../lib/normalize';
-import { sealToken } from '../lib/telegram-login';
 import { uid } from '../lib/utils';
-import { TELEGRAM_KEY, hasLoginCode, takeLoginToken } from '../telegram';
+import { TELEGRAM_KEY, callbackUrl, hasSignInResult, needsBrowserSignIn, openBrowserSignIn, pendingSignIn, takeSignInResult } from '../telegram';
 import { t } from '../i18n';
 import type { CreatorEntry, Store } from './types';
 
@@ -185,8 +184,9 @@ function clean<T>(v: T): T {
 /** Hosts of local development, where App Check uses a debug token instead of reCAPTCHA. */
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
-async function initAppCheck(app: FirebaseApp, siteKey: string) {
-  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
+/** Returns a function that gives the current App Check token (null if the check did not pass). */
+async function initAppCheck(app: FirebaseApp, siteKey: string): Promise<() => Promise<string | null>> {
+  const { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
   // The reCAPTCHA key works only on the site's own domain, so with App Check enforced a local copy
   // needs a debug token, registered in Firebase → App Check → Apps → Manage debug tokens. In dev mode
   // it can come from .env.local (VITE_APPCHECK_DEBUG_TOKEN, never committed, never built into the
@@ -195,26 +195,42 @@ async function initAppCheck(app: FirebaseApp, siteKey: string) {
     const fromEnv: unknown = import.meta.env.DEV ? import.meta.env.VITE_APPCHECK_DEBUG_TOKEN : undefined;
     (self as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string | boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = typeof fromEnv === 'string' && fromEnv ? fromEnv : true;
   }
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true });
+  const appCheck = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true });
+  return () =>
+    getToken(appCheck).then(
+      (r) => r.token,
+      () => null,
+    );
+}
+
+/** Calls Firebase Auth's REST API directly, for the sign-in steps the SDK only does in its own popup. */
+async function callAuthApi(method: string, apiKey: string, appCheckToken: string | null, body: object): Promise<Record<string, unknown>> {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(appCheckToken ? { 'X-Firebase-AppCheck': appCheckToken } : {}) },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.ok && !data.errorMessage) return data;
+  const reason = String((data.error as { message?: unknown } | undefined)?.message ?? data.errorMessage ?? res.status);
+  // The same codes as the SDK's, for authError().
+  const code = /app check/i.test(reason)
+    ? 'auth/app-check'
+    : reason.startsWith('UNAUTHORIZED_DOMAIN')
+      ? 'auth/unauthorized-domain'
+      : reason.startsWith('OPERATION_NOT_ALLOWED')
+        ? 'auth/operation-not-allowed'
+        : 'auth/internal-error';
+  throw Object.assign(new Error(t('GitHub sign-in failed: {reason}', { reason })), { code });
 }
 
 const REDIRECT_FLAG = 'kb-auth-redirect';
 const BATCH = 400;
 
-function githubProvider(): GithubAuthProvider {
-  const provider = new GithubAuthProvider();
-  provider.setCustomParameters({ allow_signup: 'true' });
-  return provider;
-}
-
-function closedByUser(e: unknown): boolean {
-  const code = (e as { code?: string })?.code;
-  return code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
-}
-
 export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store> {
   const app = initializeApp(cfg);
-  if (config.appCheckSiteKey) await initAppCheck(app, config.appCheckSiteKey);
+  const appCheckToken = config.appCheckSiteKey ? await initAppCheck(app, config.appCheckSiteKey) : async () => null;
+  const authApi = async (method: string, body: object) => callAuthApi(method, cfg.apiKey, await appCheckToken(), body);
   const auth = initializeAuth(app, { persistence: browserLocalPersistence, popupRedirectResolver: browserPopupRedirectResolver });
   // Memory cache only: nothing from the boards is stored on the device.
   const fs = initializeFirestore(app, { ignoreUndefinedProperties: true });
@@ -238,18 +254,26 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
       )
     : Promise.resolve(null);
 
-  /** The Mini App was opened with the result of a sign-in made in the browser (see src/telegram.ts). */
+  // Signing in from the Telegram Mini App: the steps are described in src/telegram.ts.
+  async function startTelegramSignIn() {
+    const pending = pendingSignIn();
+    if (pending) return openBrowserSignIn(pending);
+    const res = await authApi('createAuthUri', { providerId: 'github.com', continueUri: callbackUrl() });
+    openBrowserSignIn({ authUri: String(res.authUri), sessionId: String(res.sessionId) });
+  }
+
   async function finishTelegramSignIn(): Promise<string | null> {
-    const token = await takeLoginToken();
-    if (!token) return t('This sign-in link is no longer valid. Sign in again.');
+    const result = await takeSignInResult();
+    if (!result) return t('This sign-in link is no longer valid. Sign in again.');
     try {
-      saveProfileFrom(await signInWithCredential(auth, GithubAuthProvider.credential(token)));
+      const res = await authApi('signInWithIdp', { ...result, returnSecureToken: true, returnIdpCredential: true });
+      saveProfileFrom(await signInWithCredential(auth, GithubAuthProvider.credential(String(res.oauthAccessToken))));
       return null;
     } catch (e) {
       return authError(e).message;
     }
   }
-  const startupError = hasLoginCode() ? finishTelegramSignIn() : redirectError;
+  const startupError = hasSignInResult() ? finishTelegramSignIn() : redirectError;
 
   const boardRef = (id: string) => doc(fs, 'boards', id);
   const issuesCol = (boardId: string) => collection(fs, 'boards', boardId, 'issues');
@@ -325,15 +349,23 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
     },
 
     async signIn() {
-      const provider = githubProvider();
+      if (needsBrowserSignIn()) {
+        await startTelegramSignIn().catch((e) => {
+          throw authError(e);
+        });
+        return;
+      }
+      const provider = new GithubAuthProvider();
+      provider.setCustomParameters({ allow_signup: 'true' });
       try {
         saveProfileFrom(await signInWithPopup(auth, provider));
       } catch (e) {
-        if (closedByUser(e)) return;
+        const code = (e as { code?: string })?.code;
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
         // Some embedded browsers have no popups at all; the redirect flow is the only option there.
         // (A blocked popup is reported instead: on GitHub Pages the redirect flow fails in browsers
         // that partition third-party storage, because the auth domain differs from the site.)
-        if ((e as { code?: string })?.code === 'auth/operation-not-supported-in-this-environment') {
+        if (code === 'auth/operation-not-supported-in-this-environment') {
           try {
             sessionStorage.setItem(REDIRECT_FLAG, '1');
           } catch {
@@ -342,19 +374,6 @@ export async function createFirebaseStore(cfg: FirebaseWebConfig): Promise<Store
           await signInWithRedirect(auth, provider);
           return;
         }
-        throw authError(e);
-      }
-    },
-
-    async signInForTelegram(publicKey) {
-      try {
-        const res = await signInWithPopup(auth, githubProvider());
-        saveProfileFrom(res);
-        const token = GithubAuthProvider.credentialFromResult(res)?.accessToken;
-        if (!token) throw new Error(t('GitHub did not confirm the sign-in. Try again.'));
-        return await sealToken(publicKey, token);
-      } catch (e) {
-        if (closedByUser(e)) return null;
         throw authError(e);
       }
     },

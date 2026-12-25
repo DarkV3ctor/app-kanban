@@ -1,9 +1,17 @@
 import { config } from './config';
-import { createLoginKey, isLoginCode, isPublicKey, openToken, type LoginKey } from './lib/telegram-login';
+import { isSealedCode, openCode, sealCode, signInState } from './lib/telegram-login';
 
 /**
  * The app opened as a Telegram Mini App (from the bot's button). Talks to Telegram directly, the way
  * telegram-web-app.js does, so the Content Security Policy needs no scripts from telegram.org.
+ *
+ * Signing in. Telegram's built-in browser blocks the GitHub window, and on iPhones Firebase's sign-in
+ * page loses its state on the way back from GitHub. So neither is used here, and nothing has to be
+ * remembered by the browser:
+ *   1. the Mini App asks Firebase for a GitHub address (store.signIn) and opens it in the normal browser;
+ *   2. GitHub returns to this site with a one-time code (the site is one of the OAuth app's callback URLs);
+ *   3. that page links back to the bot with the code, encrypted (lib/telegram-login.ts);
+ *   4. the Mini App opens with it and Firebase exchanges it for the sign-in.
  */
 
 declare global {
@@ -14,12 +22,18 @@ declare global {
 
 /** Set for the lifetime of the Mini App: a reload no longer has Telegram's launch parameters. */
 export const TELEGRAM_KEY = 'kb-telegram';
-const LOGIN_KEY = 'kb-tg-login';
-const LOGIN_TTL = 15 * 60_000;
-const LOGIN_PARAM = 'tg-login';
+const PENDING_KEY = 'kb-tg-login';
+/** GitHub's codes live for 10 minutes; a little more for signing in there. */
+const PENDING_TTL = 20 * 60_000;
+const FORWARD_PARAM = 'tg-login';
+
+interface PendingSignIn {
+  authUri: string;
+  sessionId: string;
+}
 
 let active = false;
-let loginCode: string | null = null;
+let sealedCode: string | null = null;
 
 function postEvent(type: string, data: unknown = '') {
   window.TelegramWebviewProxy?.postEvent(type, JSON.stringify(data));
@@ -43,7 +57,7 @@ export function initTelegram() {
 
   const start =
     url.searchParams.get('tgWebAppStartParam') ?? launch.get('tgWebAppStartParam') ?? new URLSearchParams(launch.get('tgWebAppData') ?? '').get('start_param') ?? '';
-  if (isLoginCode(start)) loginCode = start;
+  if (isSealedCode(start)) sealedCode = start;
   if (launch.has('tgWebAppVersion')) {
     url.searchParams.delete('tgWebAppStartParam');
     url.hash = at > 0 ? hash.slice(0, at) : '/';
@@ -53,52 +67,82 @@ export function initTelegram() {
   postEvent('web_app_expand');
 }
 
-/** Whether GitHub sign-in has to go through the normal browser (see lib/telegram-login.ts). */
+/** Whether GitHub sign-in has to go through the normal browser. */
 export function needsBrowserSignIn(): boolean {
   return active && !!config.telegramBot;
 }
 
-function savedLoginKey(): LoginKey | null {
+/** The site's own address: where GitHub returns to. Must be a callback URL of the GitHub OAuth app. */
+export function callbackUrl(): string {
+  return new URL('./', location.origin + location.pathname).href;
+}
+
+// ---- In the Mini App ---------------------------------------------------------
+
+/** The sign-in started here and not finished yet. Pressing the button again continues the same one. */
+export function pendingSignIn(): PendingSignIn | null {
   try {
-    const k = JSON.parse(localStorage.getItem(LOGIN_KEY) ?? 'null') as (LoginKey & { at: number }) | null;
-    return k && isPublicKey(k.publicKey) && Math.abs(Date.now() - k.at) < LOGIN_TTL ? k : null;
+    const p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as (PendingSignIn & { at: number }) | null;
+    return p && signInState(p.authUri, callbackUrl()) && Math.abs(Date.now() - p.at) < PENDING_TTL ? p : null;
   } catch {
     return null;
   }
 }
 
-/** Mini App, step 1: opens the sign-in page in the browser. */
-export async function openBrowserSignIn() {
-  // Pressed twice: the same key, so that either of the opened pages can finish the sign-in.
-  const key = savedLoginKey() ?? (await createLoginKey());
-  localStorage.setItem(LOGIN_KEY, JSON.stringify({ ...key, at: Date.now() }));
-  const url = new URL(location.pathname, location.origin);
-  url.searchParams.set(LOGIN_PARAM, key.publicKey);
+export function openBrowserSignIn({ authUri, sessionId }: PendingSignIn) {
+  localStorage.setItem(PENDING_KEY, JSON.stringify({ authUri, sessionId, at: Date.now() }));
+  // Through this site rather than straight to GitHub: phones hand links to github.com over to the GitHub app.
+  const url = new URL(callbackUrl());
+  url.searchParams.set(FORWARD_PARAM, authUri);
   postEvent('web_app_open_link', { url: url.href });
 }
 
-/** Browser, step 2: the key of the Mini App that asked for the sign-in, or null on a normal visit. */
-export function requestedLoginKey(): string | null {
-  const key = config.telegramBot && !active ? new URLSearchParams(location.search).get(LOGIN_PARAM) : null;
-  return isPublicKey(key) ? key : null;
+/** Whether this page was opened with the result of a sign-in. */
+export function hasSignInResult(): boolean {
+  return sealedCode !== null;
 }
 
-/** Browser, step 3: links that open the bot's Mini App with the result (the app itself, and a web page as a fallback). */
-export function returnLinks(code: string): { app: string; web: string } {
-  return { app: `tg://resolve?domain=${config.telegramBot}&startapp=${code}`, web: `https://t.me/${config.telegramBot}?startapp=${code}` };
+/** What Firebase needs to finish the sign-in; null if the link is old or belongs to another sign-in. */
+export async function takeSignInResult(): Promise<{ requestUri: string; sessionId: string } | null> {
+  const pending = pendingSignIn();
+  const state = pending && signInState(pending.authUri, callbackUrl());
+  if (!sealedCode || !pending || !state) return null;
+  const code = await openCode(state, sealedCode).catch(() => null);
+  if (!code) return null;
+  // GitHub's code works once, so the next attempt has to start over, whatever comes of this one.
+  localStorage.removeItem(PENDING_KEY);
+  return { requestUri: `${callbackUrl()}?${new URLSearchParams({ code, state })}`, sessionId: pending.sessionId };
 }
 
-/** Mini App, step 4: whether this page was opened with the result of a sign-in. */
-export function hasLoginCode(): boolean {
-  return loginCode !== null;
+// ---- In the normal browser ---------------------------------------------------
+
+/** Opened by the Mini App: goes on to GitHub. */
+export function forwardToGitHub(): boolean {
+  const authUri = config.telegramBot && !active ? new URLSearchParams(location.search).get(FORWARD_PARAM) : null;
+  if (!authUri || !signInState(authUri, callbackUrl())) return false;
+  location.replace(authUri);
+  return true;
 }
 
-/** The GitHub token of the finished sign-in; null if the code is old or was not made for this app. */
-export async function takeLoginToken(): Promise<string | null> {
-  const key = savedLoginKey();
-  if (!loginCode || !key) return null;
-  const token = await openToken(key.privateKey, loginCode).catch(() => null);
-  // The key works once, so the link left in the browser history cannot be used again.
-  if (token) localStorage.removeItem(LOGIN_KEY);
-  return token;
+export interface GitHubReturn {
+  /** Opens the bot's Mini App: directly, and through a web page if that does not work. */
+  app: string;
+  web: string;
+  ok: boolean;
+}
+
+/** Back from GitHub: the links to the Mini App. Null on a normal visit. */
+export function returnedFromGitHub(): Promise<GitHubReturn> | null {
+  const q = new URLSearchParams(location.search);
+  const state = q.get('state');
+  const code = q.get('code');
+  if (!config.telegramBot || active || !state || !(code || q.has('error'))) return null;
+  // The code should not stay in the browser history.
+  history.replaceState(null, '', location.pathname);
+  const links = (start: string, ok: boolean): GitHubReturn => ({
+    app: `tg://resolve?domain=${config.telegramBot}&startapp${start}`,
+    web: `https://t.me/${config.telegramBot}?startapp${start}`,
+    ok,
+  });
+  return code ? sealCode(state, code).then((s) => links('=' + s, true)) : Promise.resolve(links('', false));
 }

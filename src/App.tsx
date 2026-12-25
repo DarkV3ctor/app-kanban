@@ -4,12 +4,10 @@ import type { Store } from './store';
 import { AppProvider, useApp } from './app-context';
 import { navigate, useRoute } from './router';
 import { config, isDemo } from './config';
-import { requestedLoginKey } from './telegram';
 import { t } from './i18n';
 import { AppLogo, Icon, GitHubMark } from './components/Icons';
 import { Avatar, ErrorBoundary, Popover, Spinner } from './components/ui';
 import { LoginPage } from './components/LoginPage';
-import { TelegramSignInPage } from './components/TelegramSignInPage';
 import { BoardsPage } from './components/BoardsPage';
 import { AdminDialog } from './components/AdminDialog';
 import { loadBoardPage } from './board-loader';
@@ -20,22 +18,8 @@ const BoardPage = lazy(() => loadBoardPage().then((m) => ({ default: m.BoardPage
 
 export function Root({ store }: { store: Store }) {
   const [user, setUser] = useState<AppUser | null | undefined>(undefined);
-  // The sign-in page opened from Telegram; it stays until closed, also when this browser is signed in.
-  const [telegramKey, setTelegramKey] = useState(() => (store.mode === 'firebase' ? requestedLoginKey() : null));
   useEffect(() => store.onAuth(setUser), [store]);
 
-  if (telegramKey) {
-    return (
-      <TelegramSignInPage
-        store={store}
-        publicKey={telegramKey}
-        onClose={() => {
-          history.replaceState(null, '', location.pathname);
-          setTelegramKey(null);
-        }}
-      />
-    );
-  }
   if (user === undefined) return <Spinner label={t('Loading…')} />;
   if (!user) return <LoginPage store={store} />;
   return (

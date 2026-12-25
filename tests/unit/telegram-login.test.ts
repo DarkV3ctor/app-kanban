@@ -1,32 +1,40 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_START_PARAM, createLoginKey, isLoginCode, isPublicKey, openToken, sealToken } from '../../src/lib/telegram-login.ts';
+import { MAX_START_PARAM, isSealedCode, openCode, sealCode, signInState } from '../../src/lib/telegram-login.ts';
 
-const TOKEN = 'gho_' + 'a1B2'.repeat(9);
+const SITE = 'https://example.github.io/kanban/';
+const CODE = 'a1b2c3d4e5f6a7b8c9d0';
+const STATE = 'AMbdmDkStateFromFirebase_0123456789';
+const github = (params: Record<string, string>) => `https://github.com/login/oauth/authorize?${new URLSearchParams(params)}`;
 
-test('the Mini App that asked for the sign-in gets the token', async () => {
-  const key = await createLoginKey();
-  assert.ok(isPublicKey(key.publicKey));
-  const code = await sealToken(key.publicKey, TOKEN);
-  assert.ok(isLoginCode(code));
-  assert.ok(!code.includes(TOKEN));
-  assert.equal(await openToken(key.privateKey, code), TOKEN);
+test('the Mini App that started the sign-in gets the code', async () => {
+  const sealed = await sealCode(STATE, CODE);
+  assert.ok(isSealedCode(sealed));
+  assert.ok(!sealed.includes(CODE));
+  assert.equal(await openCode(STATE, sealed), CODE);
 });
 
-test('another key or a changed code does not open it', async () => {
-  const key = await createLoginKey();
-  const code = await sealToken(key.publicKey, TOKEN);
-  await assert.rejects(openToken((await createLoginKey()).privateKey, code));
-  await assert.rejects(openToken(key.privateKey, code.slice(0, -4) + (code.endsWith('AAAA') ? 'BBBB' : 'AAAA')));
-  await assert.rejects(openToken(key.privateKey, 'login-abc'));
+test('another sign-in or a changed link does not open it', async () => {
+  const sealed = await sealCode(STATE, CODE);
+  await assert.rejects(openCode(STATE + 'x', sealed));
+  await assert.rejects(openCode(STATE, sealed.slice(0, -4) + (sealed.endsWith('AAAA') ? 'BBBB' : 'AAAA')));
+  await assert.rejects(openCode(STATE, 'login-abc'));
 });
 
-test('the code fits into a Telegram link even for the longest GitHub token', async () => {
-  const code = await sealToken((await createLoginKey()).publicKey, 'x'.repeat(255));
-  assert.ok(code.length <= MAX_START_PARAM, String(code.length));
+test('other start parameters are not taken for a sign-in', () => {
+  for (const s of ['', 'board-1', 'login-<b>', 'login-' + 'a'.repeat(MAX_START_PARAM)]) assert.equal(isSealedCode(s), false, s);
 });
 
-test('other start parameters and broken keys are not taken for a sign-in', () => {
-  for (const s of ['', 'board-1', 'login-<b>', 'login-' + 'a'.repeat(MAX_START_PARAM)]) assert.equal(isLoginCode(s), false, s);
-  for (const s of [null, '', 'abc', 'A'.repeat(87)]) assert.equal(isPublicKey(s), false, String(s));
+test('only GitHub sign-ins that return to this site are forwarded', () => {
+  assert.equal(signInState(github({ client_id: 'c', redirect_uri: SITE, state: STATE }), SITE), STATE);
+  for (const uri of [
+    '',
+    'javascript:alert(1)',
+    github({ redirect_uri: 'https://evil.example/', state: STATE }),
+    github({ redirect_uri: SITE }),
+    github({ redirect_uri: SITE, state: STATE }).replace('github.com', 'github.com.evil.example'),
+    github({ redirect_uri: SITE, state: STATE }).replace('/login/oauth/authorize', '/login'),
+  ]) {
+    assert.equal(signInState(uri, SITE), null, uri);
+  }
 });

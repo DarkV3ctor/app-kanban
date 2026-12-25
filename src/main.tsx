@@ -12,7 +12,8 @@ import { initStore } from './store';
 import { Root } from './App';
 import { Spinner } from './components/ui';
 import { loadBoardPage } from './board-loader';
-import { initTelegram } from './telegram';
+import { TelegramReturnPage } from './components/TelegramReturnPage';
+import { forwardToGitHub, initTelegram, returnedFromGitHub } from './telegram';
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -31,6 +32,13 @@ if (window.top !== window.self) {
   initTelegram();
   // Shown while the storage (Firebase) loads, instead of a blank page.
   root.render(<Spinner label={t('Loading…')} />);
+  // Two short stops of a sign-in started in Telegram need no storage; everything else starts the app.
+  const signIn = returnedFromGitHub();
+  if (signIn) signIn.then((result) => root.render(<TelegramReturnPage result={result} />));
+  else if (!forwardToGitHub()) startApp();
+}
+
+function startApp() {
   // A link to a board: fetch the board chunk in parallel with Firebase.
   if (location.hash.startsWith('#/b/')) loadBoardPage().catch(() => {});
 
